@@ -271,7 +271,7 @@ export const CHAPTERS = [
   { name: '모험가 마을', foes: [], bosses: [], hz: 'i', col: { bg: '#7ec8a0', f1: '#8fcf72', f2: '#84c468', w1: '#8a6a4a', w2: '#6a4c34', wt: '#f0d8a8' } },
 ];
 // 문에 걸리는 방 종류. fight가 있으면 전투를 하고, 설명의 보상을 받습니다
-export const STEPS = 11; // 챕터마다 고르는 방의 수
+export const STEPS = 12; // 챕터마다 고르는 방의 수
 export const ROOMS = {
   card: { name: '카드', desc: '전투 · 카드를 2번 골라요', col: '#7fb4ff', fight: 1 }, gold: { name: '금고', desc: '전투 · 돈을 많이 얻지만 상자를 조심', col: '#ffc53c', fight: 1 }, mod: { name: '무기고', desc: '전투 · 무기 개조 카드를 골라요', col: '#ff9a5a', fight: 1 },
   elite: { name: '엘리트', desc: '강한 적 · 아티팩트를 골라요', col: '#ff5a6e', fight: 1 }, curse: { name: '저주', desc: '저주 하나를 받고, 아티팩트와 강화 카드를 얻어요', col: '#b07aff', fight: 1 },

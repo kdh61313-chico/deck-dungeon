@@ -51,7 +51,7 @@ export class World {
     const z = this.zone; if (type === 'boss') return this.chapter < 2 ? [['w', 'home'], ['n', 'deep']] : this.chapter === 2 && this.shards.length >= 3 ? [['w', 'home'], ['n', 'void']] : [];
     if (z === STEPS) return [['n', 'camp']]; if (z > STEPS) return [['n', 'boss']];
     const calmNow = CALM.includes(type) || type === 'start', used = this.path.slice(-4), war = shuffle(WAR.filter(k => (k !== type || Math.random() < .3) && (k !== 'elite' || z > 1) && (k !== 'curse' || (z > 2 && this.curses.length < 6)))), calm = shuffle(CALM.filter(k => !used.includes(k)));
-    let o = calmNow ? war.slice(0, 3) : [war[0], calm[0], Math.random() < .5 ? calm[1] : war[1]]; if (!calmNow && (z === 4 || z === 8) && !o.includes('shop')) o[1] = 'shop'; if (this.asc >= 4 && z > 1 && !o.includes('elite')) o[0] = 'elite';
+    let o = calmNow ? war.slice(0, 3) : [war[0], calm[0], Math.random() < .5 ? calm[1] : war[1]]; if (!calmNow && z % 4 === 0 && z < STEPS - 1 && !o.includes('shop')) o[1] = 'shop'; if (this.asc >= 4 && z > 1 && !o.includes('elite')) o[0] = 'elite';
     o = shuffle([...new Set(o.filter(Boolean))]); return ['w', 'n', 'e'].slice(0, 3).map((d, i) => o[i] && [d, o[i]]).filter(Boolean);
   }
   openGates(r) {
@@ -78,7 +78,7 @@ export class World {
   }
   beginFight(r) {
     r.lock = true; r.active = true; this.wv = 0; this.hzT = 4; this.spawnT = .7; for (const p of this.live()) if (p.s.ward) this.shieldUp(p, p.s.ward);
-    if (r.kind === 'boss') { this.waves = 1; this.f('boss', this.boss); } else this.waves = r.kind === 'arena' ? 2 : r.type === 'elite' ? 2 : 3;
+    if (r.kind === 'boss') { this.waves = 1; this.f('boss', this.boss); } else this.waves = r.kind === 'arena' ? 2 : (r.type === 'elite' ? 2 : 3) + (this.chapter > 0 ? 1 : 0);
     if (r.type === 'curse' && !r.cursed) { r.cursed = 1; this.addCurse(); }
   }
   spot(min = 95) {
@@ -99,7 +99,7 @@ export class World {
   spawn(k, x, y, delay = 0, elite) {
     const d = ENEMIES[k], n = Math.max(1, this.on().length), w = this.stats.wave, G = this.mu('giant') && !d.boss;
     let hp = d.hp * DIFF[this.diff].hp * (this.asc >= 1 ? 1.12 : 1) * (1 + this.dep() * .1) * (1 + w * .06 + w ** 2 * .006) * (this.cu('tough') ? 1.2 : 1) * (G ? 1.7 : 1);
-    hp *= (d.boss ? [.92, 1.25, 1.45, 1.35] : [1, 1.45, 1.95, 1.9])[this.chapter] ?? 1; hp *= d.boss ? (n < 2 ? .85 : .45 + .55 * n) * (this.asc >= 6 ? 1.2 : 1) : (.75 + .25 * n); if (elite) hp *= 4.2;
+    hp *= (d.boss ? this.mode === 'endless' ? [.92, 1.25, 1.45, 1.35] : [1.15, 1.8, 2.3, 2.3] : this.mode === 'endless' ? [1, 1.45, 1.95, 1.9] : [1.05, 1.6, 2.2, 2.2])[this.chapter] ?? 1; hp *= d.boss ? (n < 2 ? .75 : .45 + .55 * n) * (this.asc >= 6 ? 1.2 : 1) : (.75 + .25 * n); if (elite) hp *= 4.2;
     const mk = () => { this.enemies.push({ id: this.id(), k, x, y, vx: 0, vy: 0, kx: 0, ky: 0, hp, mhp: hp, r: d.r + (elite ? 3 : 0) + (G ? 2 : 0), dmg: d.dmg * (elite ? 1.25 : 1) * (1 + w * .035), boss: d.boss, elite, cd: rnd(1.8, .8), st: {}, t: 0, s: 0 }); this.f('burst', x | 0, y | 0, '#ffffff', 8); };
     if (delay) { this.pendSpawn = (this.pendSpawn || 0) + 1; this.f('spawn', x | 0, y | 0, Math.round(delay * 100)); this.after(delay, () => { this.pendSpawn--; mk(); }); } else mk();
   }
