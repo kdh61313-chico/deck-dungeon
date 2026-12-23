@@ -6,7 +6,7 @@ export const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j =
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const tileAt = (g, x, y) => { const tx = Math.floor(x / T), ty = Math.floor(y / T); return tx < 0 || ty < 0 || tx >= W || ty >= H ? '#' : g[ty * W + tx]; };
 // room = {g:타일 문자열, lock:문 잠김}. 문 타일 d는 잠기면 벽이 됩니다.
-export const solidT = (c, lock) => c === '#' || c === 'c' || (c === 'd' && lock);
+export const solidT = (c, lock) => c === '#' || c === 'c' || c === 'b' || (c === 'd' && lock);
 export const solid = (room, x, y) => solidT(tileAt(room.g, x, y), room.lock);
 const hitBox = (room, x, y, r) => solid(room, x - r, y - r) || solid(room, x + r, y - r) || solid(room, x - r, y + r) || solid(room, x + r, y + r);
 // 벽에 끼었다면 가장 가까운 빈 곳으로 빼냅니다
@@ -41,14 +41,15 @@ export function buildRoom(doors, kind, hz, crack) {
   const g = Array(W * H).fill('.'), set = (x, y, c) => { if (x > 0 && y > 0 && x < W - 1 && y < H - 1) g[y * W + x] = c; };
   for (let x = 0; x < W; x++) g[x] = g[(H - 1) * W + x] = '#';
   for (let y = 0; y < H; y++) g[y * W] = g[y * W + W - 1] = '#';
-  const calm = kind !== 'fight' && kind !== 'elite' && kind !== 'exit';
+  const calm = kind !== 'fight'; if (kind === 'town') return townMap(g);
   if (!calm) {
     // 문에서 문까지의 십자 길은 항상 비워 둬서 막히는 방이 없습니다.
     const put = (x, y, c) => { for (const [a, b] of [[x, y], [W - 1 - x, y], [x, H - 1 - y], [W - 1 - x, H - 1 - y]]) if (!inCross(a, b)) set(a, b, c); };
-    const tpl = ri(6);
+    const tpl = ri(11);
     const box = (x, y, w, h, c) => { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) put(x + i, y + j, c); };
     if (tpl === 0) box(6, 4, 2, 2, '#'); if (tpl === 1) { box(5, 4, 5, 1, '#'); box(5, 5, 1, 2, '#'); } if (tpl === 2) { box(5, 5, 1, 2, '#'); box(11, 4, 2, 1, '#'); }
     if (tpl === 3) box(9, 3, 1, 4, '#'); if (tpl === 4) { box(4, 3, 2, 1, '#'); box(9, 6, 3, 1, '#'); }
+    if (tpl === 5) { box(6, 3, 1, 1, '#'); box(9, 5, 1, 1, '#'); box(12, 3, 1, 1, '#'); } if (tpl === 6) { box(4, 6, 4, 1, '#'); box(12, 4, 1, 3, '#'); } if (tpl === 7) { box(7, 3, 3, 1, '#'); box(7, 6, 3, 1, '#'); } if (tpl === 8) { box(3, 3, 3, 2, '#'); box(10, 5, 2, 2, '#'); }
     const blobs = 1 + ri(2);
     for (let b = 0; b < blobs; b++) {
       const bx = 3 + ri(10), by = 2 + ri(4), bw = 2 + ri(4), bh = 1 + ri(3);
@@ -61,32 +62,12 @@ export function buildRoom(doors, kind, hz, crack) {
   for (const d of doors) door(d, 'd'); if (crack) door(crack, 'c');
   return g.join('');
 }
+// 마을 건물: [종류, x, y, 이름]
+export const TOWN = [['bforge', 88, 74, '대장간'], ['btavern', 200, 62, '술집'], ['byard', 344, 62, '훈련장'], ['bden', 456, 74, '펫 우리'], ['btailor', 470, 190, '의상실'], ['board', 74, 176, '모험가 게시판'], ['tgate', CX, 282, '던전 입구'], ['fount', CX, CY - 12, '']];
+// 마을: 가운데 광장과 연못, 가장자리의 나무 울타리
+function townMap(g) { for (let y = 14; y < 17; y++) for (let x = 5; x < 9; x++) if (!((x === 5 || x === 8) && y !== 15)) g[y * W + x] = 'i'; for (const [k, x, y] of TOWN) { const w = k === 'board' || k === 'fount' ? 2 : k === 'tgate' ? 0 : 4; for (let i = 0; i < w; i++) for (let j = 0; j < (w > 2 ? 2 : 1); j++) g[(Math.floor(y / T) - (w > 2 ? 1 : 0) + j) * W + Math.floor(x / T - w / 2) + i] = 'b'; } return g.join(''); }
 export const doorSpot = d => ({ n: [CX, 26], s: [CX, PH - 26], w: [26, CY], e: [PW - 26, CY] })[d];
 export function sideOf(x, y) { return y < T ? 'n' : y > PH - T ? 's' : x < T ? 'w' : 'e'; }
-// 구역: rooms[], 각 방은 {gx,gy,doors:{n:id..},kind,done,g}
-export function buildZone(type, hz, secret, fights = 3) {
-  const rooms = [{ gx: 0, gy: 0, doors: {}, kind: 'start', done: true }], at = (x, y) => rooms.find(r => r.gx === x && r.gy === y);
-  const attach = (kind, from) => {
-    for (let i = 0; i < 300; i++) {
-      const base = from && i < 60 ? from : pick(rooms.filter(r => r.kind !== 'secret')), d = pick(Object.keys(DIRS)), x = base.gx + DIRS[d][0], y = base.gy + DIRS[d][1];
-      if (at(x, y) || Object.keys(base.doors).length > 2 || base.crack === d) continue;
-      const nr = { gx: x, gy: y, doors: { [OPP[d]]: rooms.indexOf(base) }, kind, done: false };
-      rooms.push(nr);
-      if (kind === 'secret') { base.crack = d; nr.from = d; } else base.doors[d] = rooms.length - 1;
-      return nr;
-    }
-  };
-  if (type === 'boss') attach('boss', rooms[0]);
-  else {
-    let last = rooms[0];
-    for (let i = 0; i < fights - 1; i++) last = attach('fight', Math.random() < .65 ? last : null) || last;
-    const sp = { battle: 'fight', elite: 'elite', event: 'event', puzzle: 'puzzle', mini: 'mini' }[type];
-    attach(sp, Math.random() < .5 ? rooms[1] : null); attach('exit', last);
-    if (secret) attach('secret');
-  }
-  for (const r of rooms) r.g = buildRoom(Object.keys(r.doors), r.kind, hz, r.crack);
-  return rooms;
-}
 export function flow(room, goals, fly) {
   const dist = new Int16Array(W * H).fill(-1), q = [];
   for (const o of goals) { const i = Math.floor(o.y / T) * W + Math.floor(o.x / T); if (i >= 0 && i < W * H && dist[i] < 0) { dist[i] = 0; q.push(i); } }
