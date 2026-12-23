@@ -1,67 +1,8 @@
-// 등장인물 모델: 직업 4개와 전직 12개, 적과 보스, 소품
-import { Model, tween } from './model.js';
-const sin = Math.sin, cos = Math.cos, PI = Math.PI, SK = '#f2bd92', DK = '#241a2c', ST = '#c4d0e6', GD = '#f0b93c', WD = '#8a5630';
-const pol = (a, r, u) => [cos(a) * r, sin(a) * r, u];
-// 사람 모양 뼈대. o: w 걷기 위상, t 숨쉬기 위상, tw 몸통 회전, le 숙이기, rh·lh 손 위치
-function hum(m, P, o) {
-  const w = o.w, mv = w != null, bob = mv ? Math.abs(sin(w)) * 1.3 : sin(o.t || 0) * .4 + .2 - (o.sq || 0) * 2, h = 6.6 + bob, lr = P.lr || 1.7;
-  if (!P.robe) for (const s of [-1, 1]) { const p = mv ? w + (s > 0 ? 0 : PI) : 0, ff = mv ? sin(p) * 4.4 : (o.st || 0) * s + .3, fu = mv ? Math.max(0, cos(p)) * 2.8 : 0, r = s * (2 + (o.st ? .8 : 0)), k = [ff * .5 + 1.4, r, 3.8 + bob * .5 + fu * .5]; m.L([0, s * 1.9, h], k, lr, lr * .85, P.leg).L(k, [ff, r, 1.4 + fu], lr * .85, lr * .75, P.boot).E([ff + 1, r, 1.1 + fu], [2.4, 1.6, 1.3], P.boot); }
-  else { const sw = mv ? sin(w) : 0; const bt = k => [mv ? -k * 1.6 + sw * k * .5 : 0, (mv ? sin(w + 1) : 0) * k * .7, h + 1.4 - k * (h + .9)]; m.N(bt(0), bt(.72), 2.7, 4.4, P.c, 0, .92).N(bt(.72), bt(.86), 4.5, 4.8, P.c2, 0, .92).N(bt(.86), bt(1), 4.9, 5.1, P.trim, 0, .92); m.B([bt(.4)[0] + 3.1, 0, h - 2], [2.4, .8, .4], P.trim, [.32, 0, -1]); for (const s of [-1, 1]) { const p = mv ? w + (s > 0 ? 0 : PI) : 0; m.E([(mv ? sin(p) * 3 : 1) + 2, s * 1.9, .9 + (mv ? Math.max(0, cos(p)) : 0)], [2.2, 1.5, 1.1], P.boot); } }
-  m.in([0, 0, h], [o.tw || 0, (o.le || 0) + (mv ? .14 : 0), 0], m => {
-    m.E([0, 0, .6], [2.7, 3.1, 2], P.robe ? P.c : P.leg).E([0, 0, 4.4], [2.8, 3.7, 3.7], P.c).E([.5, 0, 5], [2.75, 2.3, 3], P.c2 || P.c).E([0, 0, 1.7], [3.1, 3.5, .85], P.trim).E([2.9, 0, 1.7], [.7, .9, .9], GD);
-    let pv; if (P.cape) for (let i = 0; i < 9; i++) { const q = sin((mv ? w * 1 : o.t || 0) - i * .55) * i * (mv ? .16 : .07); const at = [-2.8 - i * (mv ? .55 : .3) - q, q * .5, 7.6 - i * (mv ? 1.2 : 1.38)]; if (i) m.B([(at[0] + pv[0]) / 2, (at[1] + pv[1]) / 2, (at[2] + pv[2]) / 2], [Math.hypot(at[0] - pv[0], at[2] - pv[2]) / 2 + .35, 3 + i * .22, .45], i === 8 ? P.trim : P.cape, [at[0] - pv[0], 0, at[2] - pv[2]]); pv = at; }
-    P.back?.(m, o); const R = o.rh || [2.5, 5, 1.5], L = o.lh || [2.5, -5, 1.5], ar = P.ar || 1.35;
-    for (const [s, q] of [[1, R], [-1, L]]) { const a = [0, s * 3.9, 6.5], e = [(a[0] + q[0]) / 2 - 1.2, (a[1] + q[1]) / 2 + s * 1.1, (a[2] + q[2]) / 2 - .8]; m.L(a, e, ar * 1.12, ar, P.slv || P.c).L(e, q, ar, ar * .9, P.arm || P.slv || P.c).E(q, ar * 1.12, P.glove || SK); if (P.pad) m.E([a[0], a[1] + s * .4, a[2] + .6], [2.1, 2, 1.7], P.pad); }
-    m.in([.7, 0, 11.4], [-(o.tw || 0) * .7, -(o.le || 0) * .7 + (o.nod || 0), 0], P.head); o.wr?.(m, R); o.wl?.(m, L);
-  }); return m;
-}
-const face = (m, c = SK, e = DK, r = 4) => { m.E([0, 0, 0], [r, r * .97, r], c); for (const s of [-1, 1]) m.E([r * .9, s * r * .4, -.1], [.6, .62, 1.05], e); };
-// ---------- 무기 ----------
-const sword = (d, n = 15, c = '#dfe9fb', g) => (m, h) => { const l = Math.hypot(...d), u = d.map(v => v / l), at = k => [h[0] + u[0] * k, h[1] + u[1] * k, h[2] + u[2] * k]; m.L(at(-2.5), at(1.6), .7, .7, WD).E(at(-3), 1, GD).E(at(2), [.8, 3, 1.1], GD, d); for (let i = 0; i < 6; i++) m.E(at(3 + (n - 3) * (i + .5) / 6), [(n - 3) / 9, i === 5 ? .95 : 1.45, .55], i % 2 && g ? g : c, d, g && 1); m.E(at(n + .6), [1.8, .7, .4], c, d, g && 1); };
-const axe = d => (m, h) => { const l = Math.hypot(...d), u = d.map(v => v / l), at = k => [h[0] + u[0] * k, h[1] + u[1] * k, h[2] + u[2] * k]; m.L(at(-3), at(13), .8, .8, WD); const a = at(11), up = Math.abs(u[2]) > .7 ? [1, 0, 0] : [0, 0, 1]; for (const s of [-1, 1]) m.E([a[0] + up[0] * s * 2.6, a[1], a[2] + up[2] * s * 2.6], [3.2, .8, 2.6], ST, d).E([a[0] + up[0] * s * 4.4, a[1], a[2] + up[2] * s * 4.4], [3.4, .5, 1.2], '#ff7a5a', d); };
-const bow = (pull, c = '#a8622e', big = 1) => (m, h) => { for (let i = -6; i <= 6; i++) { const a = i / 6 * 1.15; m.E([h[0] - 7 * big + cos(a) * 7.6 * big, h[1], h[2] + sin(a) * 8.4 * big], [.8, .75, .95], Math.abs(i) > 4 ? GD : c); } const t = [h[0] - 3.6 * big, h[1], 7.6 * big], g = [h[0] - 3.6 * big - pull, h[1], h[2]]; for (const s of [-1, 1]) m.L([t[0], t[1], h[2] + s * t[2]], g, .3, .3, '#fff6e0'); if (pull >= 0) { m.L([g[0], h[1], h[2]], [h[0] + 4, h[1], h[2]], .35, .35, '#d8b888').E([h[0] + 5, h[1], h[2]], [1.5, .7, .7], '#eef4ff').E([g[0] + 1, h[1], h[2]], [1.3, .3, 1], '#e8483e'); } };
-const staff = (d, gem = '#c08aff', orb = 1.9) => (m, h) => { const l = Math.hypot(...d), u = d.map(v => v / l), at = k => [h[0] + u[0] * k, h[1] + u[1] * k, h[2] + u[2] * k]; m.L(at(-7), at(9), .75, .85, WD).E(at(9), [.8, 1.7, 1.7], GD, d); for (const s of [-1, 1]) m.L(at(9.4), [at(12)[0], at(12)[1] + s * 2.1, at(12)[2]], .6, .4, GD); m.E(at(12), orb, gem, null, 1); };
-const mace = d => (m, h) => { const l = Math.hypot(...d), u = d.map(v => v / l), at = k => [h[0] + u[0] * k, h[1] + u[1] * k, h[2] + u[2] * k]; m.L(at(-4), at(8), .7, .7, '#e8d8b0').E(at(9.5), [2.4, 2.1, 2.1], GD).E(at(9.5), [1.2, 3.2, .8], GD, d).E(at(9.5), [3.4, .8, .8], '#fff3b0', d).E([at(9.5)[0] + 1.4, at(9.5)[1], at(9.5)[2]], 1.2, '#fff8d0', null, 1); };
-const shield = (c, t, tilt = 0) => (m, h) => m.in([h[0] + 1.6, h[1] - .6, h[2] + .8], [tilt, 0, 0], m => { m.E([0, 0, 0], [.9, 4.5, 5.4], t).E([.5, 0, .1], [.9, 3.6, 4.5], c).E([1.2, 0, .3], [.6, .8, 3.3], t).E([1.2, 0, 1], [.6, 2.6, .8], t).E([1.5, 0, 1], 1.1, GD); });
-const spear = d => (m, h) => { const l = Math.hypot(...d), u = d.map(v => v / l), at = k => [h[0] + u[0] * k, h[1] + u[1] * k, h[2] + u[2] * k]; m.L(at(-8), at(12), .65, .65, WD).E(at(12), [1, 1.5, 1.5], GD, d).E(at(15), [3.6, 1.3, .6], '#eaf4ff', d); };
-// ---------- 직업 ----------
-export const PC = { pal: ['#f4e6b8', '#c9973a', '#f6f1e2'], ber: ['#8a2024', '#4a1216', '#3a1a1c'], gla: ['#c78b4a', '#7d5227', null], sni: ['#3b6ea8', '#24486e', '#1f3a5c'], tra: ['#94703a', '#5f4826', '#5a4a2c'], ass: ['#4b4268', '#2b2440', '#7a2f8a'], ele: ['#d85a34', '#8a2f1c'], sum: ['#2f9c86', '#1c5f54'], chr: ['#c9a03c', '#7a5c1e'], pri: ['#bfe6ff', '#6aa8d8'], inq: ['#c02f2c', '#6e1618'], bar: ['#d868a8', '#8c3a6a'] };
-const wing = (m, s, c, f, n = 5, L = 11, u0 = 6) => { for (let i = 0; i < n; i++) { const a = .75 - i * .33 + f, l = L * (1 - i * .13), k = [-2.6 - i * .2, s * (2 + cos(a) * l * .5), u0 + sin(a) * l * .5]; m.E(k, [l * .55, 1.7, .6], i % 2 ? c : '#ffffff', [-.25, s * cos(a), sin(a)]); } };
-const EASE = v => 1 - (1 - v) ** 3;
-// o: w, t, atk 0~1, dir, cast, hurt, guard, roll
-// 자세 섞기: 쉬기와 걷기를 걸음 세기(wa)만큼, 공격은 준비 → 휘두르기 → 되돌아오기로 이어 붙입니다
-export function heroModel(cls, path, yaw, o, sc = 1) {
-  const t = o.t || 0, P = x => { const a = pose(cls, path, yaw, { t, ...x }, sc); return o.w == null || x.guard ? a : tween(a, pose(cls, path, yaw, { t, w: o.w, ...x }, sc), o.wa ?? 1); };
-  if (o.roll != null) return pose(cls, path, yaw, { t, roll: o.roll }, sc); let m = P({});
-  if (o.atk != null) { const k = o.atk, a = P({ atk: Math.min(.999, Math.max(0, (k - .07) / .5)), dir: o.dir }), u = k < .1 ? .55 + k * 4.5 : k > .62 ? 1 - (k - .62) / .38 : 1; m = tween(m, a, u * u * (3 - 2 * u)); }
-  if (o.cast) m = tween(m, P({ cast: 1 }), o.cast); if (o.guard) m = tween(m, P({ guard: 1 }), o.guard); if (o.hurt) m = tween(m, P({ hurt: 1 }), o.hurt); return m;
-}
-function pose(cls, path, yaw, o, sc = 1) {
-  o.t ??= 0; const m = new Model(yaw, sc), pc = PC[path], k = o.atk, H = { t: o.t, w: o.w, le: o.hurt ? -.35 : 0, nod: o.hurt ? -.2 : 0 };
-  const go = m => {
-    if (cls === 'w') {
-      const c = pc?.[0] || '#cc3a34', c2 = pc?.[1] || '#8c2428', metal = path === 'pal' ? '#f0cf74' : path === 'ber' ? '#5a5668' : path === 'gla' ? '#d09a50' : '#b4c2dc'; let d = [.75, .35, .8];
-      if (k != null) { const s = o.dir || 1, u = EASE(Math.min(1, k * 1.6)), a = s * (-2.1 + 3.9 * u); H.tw = s * (-.75 + 1.35 * u); H.le = .2; H.st = 1.6; d = [cos(a - H.tw), sin(a - H.tw), .22 - u * .2]; H.rh = [cos(a - H.tw) * 6.2, sin(a - H.tw) * 5 + 1.5, 5]; } else if (o.guard) { H.lh = [6, -.5, 4.5]; H.rh = [-2, 6, 3]; d = [-.3, .8, .7]; H.le = .15; H.st = 1.4; H.sq = .5; } else if (o.cast) { H.rh = [2, 4, 12]; d = [.25, 0, 1]; H.le = -.12; } else if (o.w != null) { H.rh = [2 - sin(o.w) * 2.4, 5.2, 2.6]; d = [.8, .5, .45]; } else H.rh = [3, 5, 2.4 + sin(o.t) * .3];
-      if (!H.lh) H.lh = path === 'gla' ? [3, -5, 3] : [3.4, -4.6, 3.4];
-      H.wr = path === 'ber' ? axe(d) : sword(d, path === 'pal' ? 17 : 15.5, '#e6eefc', path === 'pal' && '#fff0a0'); H.wl = path === 'gla' ? sword(k != null ? [d[0], -d[1], .2] : [.75, -.35, .8], 13) : path === 'ber' ? null : shield(path === 'pal' ? '#f8f2dc' : '#b83430', metal, o.guard ? 0 : -.35);
-      return hum(m, { c: metal, c2: c, leg: '#4a3a44', boot: metal, trim: c2, cape: pc ? pc[2] : '#a8262e', slv: '#5a5262', arm: metal, glove: '#6b4630', pad: path === 'gla' ? null : metal, ar: 1.45, head: m => { face(m); m.E([-.7, 0, .9], [4.6, 4.6, 4.4], metal); m.E([2.2, 0, 2.2], [2.9, 3.9, 1.1], metal).E([3.6, 0, 1.6], [1, .75, 2.2], metal); for (const s of [-1, 1]) m.E([1.6, s * 3.6, -1.2], [2.1, 1, 2.6], metal); if (path === 'ber') for (const s of [-1, 1]) m.L([0, s * 4, 2.6], [1, s * 6.4, 6], 1.2, .5, '#f0e6cc'); else for (let i = 0; i < 7; i++) m.E([3.4 - i * 1.25, 0, 5.4 + sin(i * .55) * 1.4 - i * .28], [1.2, .8, 1.7], path === 'pal' ? '#fff6e0' : '#ff5a48'); } }, H);
-    }
-    if (cls === 'a') {
-      const c = pc?.[0] || '#4f9a4e', c2 = pc?.[1] || '#2f6238', big = path === 'sni' ? 1.18 : 1; let pull = -1; if (k != null) { pull = k < .25 ? 0 : (k - .25) / .75 * 6; H.lh = [8.5, -.8, 5]; H.rh = [k < .25 ? 5 : 5 - pull * .9, .8, 5]; H.tw = .45; H.lh = [7.6, -4.2, 5]; H.rh = [Math.max(-1, 3.5 - pull), .6, 5]; H.st = 1.2; } else if (o.cast) { H.lh = [6, -4, 8]; H.rh = [3, 1, 9]; pull = 4; H.le = -.15; } else { H.lh = [4.8, -4.4, 3.6 + (o.w != null ? sin(o.w) * .8 : 0)]; H.rh = o.w != null ? [sin(o.w) * -3, 5, 2] : [1.4, 5, 1.4]; }
-      H.wl = (m, h) => m.in(h, [-(H.tw || 0) * .9, k != null ? 0 : .35, 0], m => bow(pull, path === 'sni' ? '#5a86c0' : path === 'ass' ? '#8a4fae' : '#a8622e', big)(m, [0, 0, 0]));
-      return hum(m, { c, c2: '#8a5a34', leg: '#5a4632', boot: '#6b4326', trim: '#6b4326', cape: pc?.[2] || '#2f6a44', slv: c, arm: '#8a5a34', glove: '#6b4326', back: m => { m.L([-3.4, 2.4, 1], [-4, 3.6, 8], 1.5, 1.7, '#7a4a2a'); for (let i = 0; i < 3; i++) m.L([-4, 3 + i * .7, 8], [-4.2, 3.2 + i * .8, 11], .35, .7, i % 2 ? '#fff' : '#e8483e'); }, head: m => { face(m); m.E([-1.1, 0, .8], [4.7, 4.7, 4.7], c); m.E([1.2, 0, 3.2], [3.4, 4.1, 1.8], c).L([-3.6, 0, 2.6], [-6.6, 0, .6], 2.6, .8, c2).E([-.6, 0, -3.6], [3.8, 4.2, 1.5], c2); m.E([3, -1.4, 2.4], [1.2, 1.5, 1.1], '#e08a3c').E([3.1, 1.2, 2.5], [1.1, 1.5, 1], '#e08a3c'); if (path === 'ass') m.E([1.6, 0, -1.9], [3, 3.5, 1.7], '#2b2440'); } }, H);
-    }
-    if (cls === 'm') {
-      const c = pc?.[0] || '#5b4fd0', c2 = pc?.[1] || '#352c86', gem = { ele: '#ff9a4a', sum: '#6affd0', chr: '#ffe27a' }[path] || '#c08aff'; let d = [.1, .22, 1]; H.rh = [3, 6.4, 3.4 + sin(o.t || 0) * .3]; H.lh = [2.4, -4.6, 2]; if (k != null) { const u = sin(Math.min(1, k * 1.5) * PI); d = [.15 + u * 1.5, 0, 1]; H.rh = [4 + u * 3.4, 3.2, 5]; H.lh = [5, -3.4, 5.5]; H.le = u * .2; } else if (o.cast) { H.rh = [2.5, 4, 9.5]; H.lh = [2.5, -5, 9]; H.le = -.14; }
-      H.wr = staff(d, gem, k != null && k < .5 ? 2.8 : o.cast ? 3 : 1.9); H.wl = (m, h) => { m.E(o.cast ? [h[0] + .5, h[1], h[2] + 2.5] : h, o.cast ? 1.8 : .3, gem, null, 1); };
-      return hum(m, { robe: 1, c, c2, boot: '#4a2f22', trim: GD, slv: c, arm: c2, cape: c2, ar: 1.6, head: m => { face(m); for (let i = 0; i < 5; i++) m.E([2.7 - i * .15, 0, -2 - i * .85], [1.7 - i * .22, 2.5 - i * .45, 1.1], '#eef1fa'); m.E([-1.4, 0, -.3], [3.4, 4.3, 3.6], '#dfe4f2'); m.E([0, 0, 2.7], [7.4, 7.4, .9], c).E([0, 0, 3.6], [4.6, 4.6, 1.2], GD); m.N([0, 0, 3.6], [-.8, 0, 8.6], 4.4, 2.5, c).N([-.8, 0, 8.4], [-2, 0, 11.4], 2.6, 1.3, c).L([-2, 0, 11.4], [-4.4, .4, 12.4], 1.35, .5, c); m.E([4.5, 0, 3.8], 1.1, gem, null, 1); } }, H);
-    }
-    const c = pc?.[0] || '#f6efdc', c2 = pc?.[1] || '#e0a83a', inq = path === 'inq'; let d = [.5, .3, .9]; H.rh = [3.6, 4.8, 2.8]; H.lh = [3.6, -4, 3]; if (k != null) { const u = EASE(Math.min(1, k * 1.8)), b = sin(u * PI); d = [.2 + u * 1.2, 0, 1.2 - u * 1.1]; H.rh = [3 + b * 4, 3, 9 - u * 4]; H.le = b * .25; H.tw = -.3 * b; } else if (o.cast) { H.rh = [2, 4.4, 10.5]; H.lh = [2, -4.4, 10.5]; d = [0, .1, 1]; H.le = -.16; }
-    H.wr = mace(d); H.wl = (m, h) => { if (o.cast) m.E([h[0], h[1], h[2] + 2.6], 2, '#fff3b0', null, 1); else m.B([h[0] + .8, h[1], h[2] + .6], [.9, 1.9, 2.4], inq ? '#5a1a1a' : '#3f6fb0').B([h[0] + 1.6, h[1], h[2] + .6], [.4, .5, 1.5], GD); };
-    return hum(m, { robe: 1, c, c2, boot: '#a8763a', trim: GD, slv: c, arm: c2, ar: 1.6, cape: inq ? '#3a1012' : null, head: m => { face(m); m.E([-1, 0, .6], [4.5, 4.5, 4.4], inq ? '#5a4030' : c); m.E([1.4, 0, 2.9], [3.1, 3.8, 1.6], '#e8b45c'); for (const s of [-1, 1]) m.E([1.4, s * 3.4, -1.4], [1.7, 1.1, 2.9], '#e8b45c'); if (inq) m.E([0, 0, 3.4], [6.4, 6.4, .8], '#8a1c1c').E([-.3, 0, 5], [3.7, 3.7, 2.2], '#a82624'); else m.E([.4, 0, 3.2], [4.4, 4.4, .7], GD); if (path === 'bar') m.L([0, 3, 4], [-2.5, 4.5, 8], 1.2, .4, '#fff').E([0, 0, 4.4], [4, 4, 1.4], c2); for (let i = 0; i < 18; i++) { const a = i / 18 * PI * 2; m.E([-1.4 + cos(a) * 4, sin(a) * 4, 8.4], .55, '#fff0a0', null, 1); } } }, H);
-  };
-  if (o.roll != null) { m.in([0, 0, 7], [0, o.roll * PI * 2, 0], m => m.in([0, 0, -8.5], [0, .6, 0], go)); return m; } go(m); return m;
-}
+// 적과 보스, 소품 모델
+import { tween } from './model.js';
+import { Model, hum, face, sword, axe, bow, staff, mace, shield, spear, gun, wing, pol, SK, DK, ST, GD, WD } from './rig.js';
+export { heroModel, PC } from './hero.js';
+const sin = Math.sin, cos = Math.cos, PI = Math.PI;
 // ---------- 적 ----------
 const eyes = (m, f, r, u, c, s = 1, g = 1) => { for (const q of [-1, 1]) m.E([f, q * r, u], [.7 * s, .85 * s, 1.1 * s], c, null, g); };
 const F = {
