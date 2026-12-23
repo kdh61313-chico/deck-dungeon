@@ -1,5 +1,7 @@
 # 덱 던전 (Deck Dungeon) 베타
 
+**게임 주소: https://kdh61313-chico.github.io/deck-dungeon/**
+
 친구들과 최대 4명이 함께하는 탑다운 액션 덱빌딩 로그라이트입니다. 설치 없이 브라우저에서 바로 플레이해요.
 
 ## 친구와 플레이하기
@@ -45,6 +47,6 @@ npm test
 | `js/data.js` | 카드, 직업, 아이템, 적, 해금 |
 | `js/sim.js`, `combat.js`, `ai.js`, `world.js`, `map.js` | 게임 규칙 (방장 쪽에서 실행) |
 | `js/net.js` | 온라인 연결, 재접속, 음성 |
-| `js/render.js`, `sprites.js`, `ui.js`, `input.js`, `audio.js`, `main.js` | 화면, 조작, 소리 |
+| `js/render.js`, `anim.js`, `room.js`, `sprites.js`, `ui.js`, `input.js`, `audio.js`, `main.js` | 화면, 조작, 소리 |
 
 사용한 라이브러리와 글꼴: [PeerJS](https://peerjs.com) (MIT), [Galmuri](https://galmuri.quiple.dev) (SIL OFL 1.1). 라이선스 전문은 `lib/`에 있습니다.

@@ -7,7 +7,7 @@ const dAng = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d
 export class Combat {
   near(x, y, r, not) { let b = null, bd = r; for (const e of this.enemies) { if (e.hp <= 0 || not?.has(e.id)) continue; const d = Math.hypot(e.x - x, e.y - y) - e.r; if (d < bd) { bd = d; b = e; } } return b; }
   basic(p) {
-    const b = CLASSES[p.cls].basic, sz = 1 + p.s.size; p.acd = b.cd / (1 + this.stat(p, 'aspd'));
+    const b = CLASSES[p.cls].basic, sz = 1 + p.s.size; p.acd = b.cd / (1 + this.stat(p, 'aspd')); this.f('atk', p.i, Math.round(p.acd * 100));
     if (p.buffs.some(b => b.k === 'stealth')) p.buffs = p.buffs.filter(b => b.k !== 'stealth');
     if (b.type === 'slash') this.slash(p, { range: b.range * sz + p.s.pierce * 5, arc: Math.min(TAU, b.arc + p.s.multi * .5 + p.s.homing * .4), dmg: b.dmg, kb: b.kb, basic: 1 });
     else { const n = 1 + p.s.multi; for (let i = 0; i < n; i++) this.shoot(p, p.aim + (i - (n - 1) / 2) * .16, { ...b, r: b.r * sz, pierce: p.s.pierce, homing: p.s.homing, basic: 1, kb: 25 }); this.f('snd', p.cls === 'a' ? 'bow' : 'orb'); }

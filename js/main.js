@@ -1,9 +1,10 @@
 // 시작점: 화면 전환, 입력 전송, 화면 상태 보간
 import { Host, Client, Voice } from './net.js';
 import { data, store, unlocked, reward, loadRun, clearRun } from './save.js';
-import { S, $, toast, log, title, busy, lobby, vote, result, clearScreen, pend, pendReady, panel, hud, minimap, initQuick } from './ui.js';
+import { S, $, toast, log, title, busy, lobby, vote, result, clearScreen, pend, pendReady, panel, hud, minimap, initQuick, initIcons, faces } from './ui.js';
 import * as R from './render.js';
 import { inp, setup, isTouch } from './input.js';
+import { skin } from './sprites.js';
 import { play, unlock, vol, scene } from './audio.js';
 import { stepPlayer, clamp, PW, PH } from './map.js';
 import { CARDS, CHAPTERS } from './data.js';
@@ -85,10 +86,10 @@ function view(now) {
   const v = { ...b, p: mix(a.p, b.p, 1, 2), e: mix(a.e, b.e, 2, 3), m: mix(a.m, b.m, 2, 3), z: b.z }; const old = new Map(); for (let j = 0; j < a.b.length; j += 5) old.set(a.b[j], j); v.b = []; for (let j = 0; j < b.b.length; j += 5) { const o = old.get(b.b[j]); let x = b.b[j + 2], y = b.b[j + 3]; if (o != null) { x = L(a.b[o + 2], x, k); y = L(a.b[o + 3], y, k); } v.b.push([b.b[j], b.b[j + 1], x, y, b.b[j + 4] / 10]); }
   if (a.pl && b.pl) v.pl = [L(a.pl[0], b.pl[0], k), b.pl[1], b.pl[2], b.pl[3]]; const P = new Map(a.p.map(p => [p[0], p])); v.p.forEach(p => { const q = P.get(p[0]), r = b.p.find(r => r[0] === p[0]); p.mv = q && r && Math.abs(q[1] - r[1]) + Math.abs(q[2] - r[2]) > .4; }); return v;
 }
-let last = performance.now(), sent = 0;
+let last = performance.now(), sent = 0, fT = 0;
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; const st = S.st;
-  if (!st || !['play', 'vote', 'over'].includes(st.phase) || !st.rooms.length) { return; }
+  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; const st = S.st; if (now - fT > 60) { fT = now; faces(now / 1000); }
+  if (!st || !['play', 'vote', 'over'].includes(st.phase) || !st.rooms.length) { R.camp(now / 1000, dt, st?.phase === 'lobby' ? st.ps : null); return; }
   const v = view(now); if (!v) return; const my = v.p.find(p => p[0] === S.my), srv = buf[buf.length - 1].p.find(p => p[0] === S.my), locked = $('#chatbox').hidden ? 0 : 1;
   const mx = locked ? 0 : inp.mx, my_ = locked ? 0 : inp.my, busyUi = !$('#pend').hidden || (S.panel && S.panel !== 'emote');
   if (my && srv) { // 내 캐릭터는 기다리지 않고 먼저 움직인 뒤 방장의 위치에 맞춥니다
@@ -101,5 +102,5 @@ function frame(now) {
   shown = v; R.draw(v, st, S.my, dt, now / 1000); hud(v, near);
   if (net && now - sent > (S.host ? 30 : 45)) { sent = now; const [ax, ay] = aimPoint(); net.send({ t: 'in', mx: +mx.toFixed(2), my: +my_.toFixed(2), fire: inp.fire && !busyUi && !locked, ax: Math.round(ax), ay: Math.round(ay) }); }
 }
-R.init($('#cv')); setup($('#cv'), act, playing); initQuick(); home(); requestAnimationFrame(frame);
+skin(); initIcons(); R.init($('#cv')); setup($('#cv'), act, playing); initQuick(); home(); requestAnimationFrame(frame);
 if (args.has('debug')) window.dd = { S, get net() { return net; }, get shown() { return shown; }, get pred() { return pred; }, inp, R };
