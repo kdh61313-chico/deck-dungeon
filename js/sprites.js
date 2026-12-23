@@ -1,8 +1,8 @@
-// 색 도구, 아이콘, 카드 그림, 메뉴 테두리. 캐릭터는 cast.js에 있습니다.
+// 색 도구, 아이콘, 카드 그림. 캐릭터는 cast.js에 있습니다.
 import { foeModel } from './cast.js';
 import { hash } from './hash.js';
-const hex = c => c.length === 4 ? [1, 2, 3].map(i => parseInt(c[i] + c[i], 16)) : [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-export const tone = (c, k) => { const [r, g, b] = hex(c), m = k > 0 ? [255, 246, 214] : [26, 16, 52], a = Math.abs(k); return '#' + [r, g, b].map((v, i) => Math.round(v + (m[i] - v) * a).toString(16).padStart(2, '0')).join(''); };
+import { tone } from './color.js';
+export { tone };
 const cache = {}, memo = (k, f) => cache[k] ||= f(), TAU = Math.PI * 2;
 // ---------- 아이콘: 도형을 48x48에 그린 뒤, 가장자리에서의 거리로 볼록한 음영을 입힘 ----------
 class Pad {
@@ -54,7 +54,3 @@ export const CI = { w1: 'fist', w2: 'dash', w3: 'shield', w4: 'roar', w5: 'spin'
 export const MI = { multi: 'arrows', pierce: 'spear', rapid: 'dash', heavy: 'fist', frost: 'ice', flame: 'flame', spark: 'bolt', size: 'orb', homing: 'eye', vamp: 'blood', siphon: 'mana', burst: 'burst' };
 export const AI_ = { feather: ['feather', '#a9dcf5'], spikes: ['boots', '#9aa6bd'], lavaboot: ['boots', '#e2603c'], crystal: ['mana', '#6fa8ff'], heart: ['heart', '#6f8cff'], coin: ['coin', '#c08a2a'], glass: ['bomb', '#ff7a5a'], shell: ['shield', '#6fae6a'], fang: ['fang', '#c8443c'], glove: ['glove', '#c98a4a'], hourglass: ['glass', '#e8c05a'], resonator: ['burst', '#c79cff'], lens: ['eye', '#7fd0e8'], seed: ['leaf', '#6fc06a'], thorn: ['rage', '#8a4fae'], phoenix: ['wings', '#ff8a3c'], medal: ['crown', '#f2c14e'], tuner: ['gem', '#6fd8b8'] };
 // 9조각 테두리: 창, 버튼, 카드에 씁니다
-export function skin() {
-  const fr = (o, i, hi, lo, corner) => { const c = document.createElement('canvas'); c.width = c.height = 24; const x = c.getContext('2d'), r = (a, b, w, h, q) => { x.fillStyle = q; x.fillRect(a, b, w, h); }; r(1, 0, 22, 24, '#0c0a10'); r(0, 1, 24, 22, '#0c0a10'); r(1, 1, 22, 22, o); r(1, 1, 22, 1, hi); r(1, 1, 1, 22, hi); r(1, 22, 22, 1, lo); r(22, 1, 1, 22, lo); r(3, 3, 18, 18, '#0c0a10'); r(4, 4, 16, 16, i); if (corner) for (const [a, b] of [[1, 1], [18, 1], [1, 18], [18, 18]]) { r(a, b, 5, 5, '#0c0a10'); r(a, b, 4, 4, corner); r(a, b, 4, 1, tone(corner, .4)); r(a + 1, b + 1, 2, 2, tone(corner, -.4)); } return `url(${c.toDataURL()})`; }, s = document.documentElement.style;
-  s.setProperty('--fr', fr('#6b5138', '#1c1f29', '#a07a4c', '#3e2d20', '#d9a648')); s.setProperty('--fr2', fr('#3a4152', '#141720', '#566078', '#252a36')); s.setProperty('--bt', fr('#4b5568', '#2b3242', '#7c8aa4', '#2a303e')); s.setProperty('--bg', fr('#d98a3a', '#a8432c', '#ffd27a', '#7a2f1e')); s.setProperty('--bs', fr('#f2c14e', '#343c50', '#fff0b8', '#a8782a'));
-}

@@ -6,11 +6,11 @@
 
 ## 친구와 플레이하기
 
-1. 한 명이 **친구와 할 방 만들기**를 누르고 **초대 링크 복사**로 링크를 보냅니다.
+1. 한 명이 **모험 시작 → 방 만들기**를 누르고 **초대 링크 복사**로 링크를 보냅니다.
 2. 친구들은 링크를 열어 이름을 쓰고 방에 들어갑니다. PC와 모바일이 함께할 수 있어요.
 3. 직업을 고르고 모두 준비하면 방장이 출발합니다.
 
-방장의 브라우저가 게임 서버 역할을 합니다. 방장은 PC를 추천하고, 게임 중에 탭을 닫지 마세요. 실수로 닫아도 **저장된 판 이어하기**로 현재 구역의 처음부터 이어 할 수 있습니다.
+방장의 브라우저가 게임 서버 역할을 합니다. 방장은 PC를 추천하고, 게임 중에 탭을 닫지 마세요. 실수로 닫아도 **이어하기**로 현재 구역의 처음부터 이어 할 수 있습니다.
 
 ## 조작
 
@@ -48,6 +48,7 @@ npm test
 | `js/sim.js`, `combat.js`, `ai.js`, `world.js`, `map.js` | 게임 규칙 (방장 쪽에서 실행) |
 | `js/net.js` | 온라인 연결, 재접속, 음성 |
 | `js/model.js`, `cast.js`, `anim.js` | 입체 모델을 픽셀로 굽는 렌더러, 캐릭터와 적, 동작 |
-| `js/render.js`, `room.js`, `sprites.js`, `ui.js`, `input.js`, `audio.js`, `main.js` | 화면, 조작, 소리 |
+| `js/frames.js`, `baker.js` | 동작 장면을 워커에서 미리 굽고 보관 |
+| `js/render.js`, `room.js`, `sprites.js`, `color.js`, `ui.js`, `input.js`, `audio.js`, `main.js` | 화면, 조작, 소리 |
 
-사용한 라이브러리와 글꼴: [PeerJS](https://peerjs.com) (MIT), [Galmuri](https://galmuri.quiple.dev) (SIL OFL 1.1). 라이선스 전문은 `lib/`에 있습니다.
+사용한 라이브러리와 글꼴: [PeerJS](https://peerjs.com) (MIT), [Galmuri](https://galmuri.quiple.dev) (SIL OFL 1.1), [Pretendard](https://github.com/orioncactus/pretendard) (SIL OFL 1.1), [Black Han Sans](https://github.com/zesstype/Black-Han-Sans) (SIL OFL 1.1). 라이선스 전문은 `lib/`에 있습니다.

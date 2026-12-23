@@ -1,19 +1,20 @@
 // 시작점: 화면 전환, 입력 전송, 화면 상태 보간
 import { Host, Client, Voice } from './net.js';
 import { data, store, unlocked, reward, loadRun, clearRun } from './save.js';
-import { S, $, toast, log, title, busy, lobby, vote, result, clearScreen, pend, pendReady, panel, hud, minimap, initQuick, initIcons, faces } from './ui.js';
+import { S, $, toast, log, title, busy, lobby, vote, result, clearScreen, pend, pendReady, panel, hud, minimap, initQuick, initIcons, faces, wipe } from './ui.js';
 import * as R from './render.js';
 import { inp, setup, isTouch } from './input.js';
-import { skin } from './sprites.js';
 import { play, unlock, vol, scene } from './audio.js';
 import { stepPlayer, clamp, PW, PH } from './map.js';
 import { CARDS, CHAPTERS } from './data.js';
 
-let net = null, voice = null, buf = [], off = null, pred = null, shown = null, lastC = {}, near = '', roomKey = '', overSeen = null;
+let net = null, voice = null, buf = [], off = null, pred = null, shown = null, lastC = {}, near = '', roomKey = '', overSeen = null, wipeKey = '';
 const args = new URLSearchParams(location.search), urlCode = (args.get('r') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 const playing = () => S.st?.phase === 'play' && !!net;
 const runInfo = () => { const r = loadRun(); if (!r) return ''; try { const o = JSON.parse(r.s); return o.mode === 'endless' ? '무한 모드' : `${CHAPTERS[o.chapter].name}, 방 ${r.code}`; } catch { return ''; } };
-const home = () => { S.st = S.me = S.my = S.panel = null; buf = []; off = null; pred = shown = null; roomKey = ''; overSeen = null; scene.ch = -1; scene.boss = false; $('#hud').hidden = true; $('#net').hidden = true; $('#pend').hidden = true; panel(); title(urlCode, runInfo()); };
+const home = () => { S.st = S.me = S.my = S.panel = null; wipeKey = ''; buf = []; off = null; pred = shown = null; roomKey = ''; overSeen = null; scene.ch = -1; scene.boss = false; $('#hud').hidden = true; $('#net').hidden = true; $('#pend').hidden = true; panel(); S.nav = 'home'; go(); };
+const go = () => { R.opt.side = 1; title(urlCode, runInfo()); };
+const opts = () => { R.opt.shake = data.shk; R.opt.q = data.q; R.opt.num = +data.num; };
 function quit() { if (voice?.stream) voice.toggle(); net?.close(); net = voice = null; S.voice = false; home(); }
 
 const on = {
@@ -29,6 +30,7 @@ const on = {
 };
 function refresh() {
   const st = S.st; if (!st || S.my == null) return; const game = st.phase === 'play' || st.phase === 'vote'; $('#hud').hidden = !game;
+  R.opt.side = 0; const wk = st.phase + (st.phase === 'play' ? st.chapter + ':' + st.zone + st.wave : ''); if (wk !== wipeKey) { if (wipeKey && (st.phase === 'play' || st.phase === 'lobby')) wipe(); wipeKey = wk; }
   if (st.phase === 'lobby') { S.panel === 'kiosk' && (S.panel = null); lobby(S.solo); scene.ch = -1; scene.boss = false; } else if (st.phase === 'vote') vote(); else if (st.phase === 'over') { S.panel = null; result(); } else { clearScreen(); scene.ch = st.chapter; scene.boss = st.room.kind === 'boss' && st.room.lock; }
   if (game) minimap(); pend(); panel();
 }
@@ -41,26 +43,31 @@ const keep = () => { const p = new URLSearchParams(location.search); p.delete('r
 const me = o => ({ pid: data.pid, name: data.name, unlocks: unlocked(), ...o });
 const T = {
   host: () => connect(new Host(me(), on), '방을 만드는 중…'), solo: () => connect(new Host(me({ solo: 1 }), on), '던전 문을 여는 중…'),
-  join: () => { const c = ($('#code').value || urlCode).toUpperCase().trim(); if (c.length !== 5) return toast('방 코드 5자리를 입력해 주세요.'); connect(new Client(me(), on, c), `방 ${c}에 연결하는 중…`); },
+  join: () => { const c = ($('#code')?.value || urlCode).toUpperCase().trim(); if (c.length !== 5) return toast('방 코드 5자리를 입력해 주세요.'); connect(new Client(me(), on, c), `방 ${c}에 연결하는 중…`); },
   cont: () => { const r = loadRun(); if (r) connect(new Host(me({ solo: JSON.parse(r.s).players.length < 2 ? 1 : 0 }), on, r), '저장된 판을 불러오는 중…'); },
   cancel: quit, leave: () => { if (S.st?.phase === 'play' && !confirm(S.host && !S.solo ? '방장이 나가면 모두의 게임이 멈춰요. 이 구역의 시작 지점은 저장돼 있어요. 나갈까요?' : '게임에서 나갈까요?')) return; quit(); },
   copy: async () => { const u = location.origin + location.pathname + keep() + 'r=' + S.code; try { if (isTouch && navigator.share) await navigator.share({ title: '덱 던전', text: '덱 던전 같이 하자!', url: u }); else { await navigator.clipboard.writeText(u); toast('초대 링크를 복사했어요.'); } } catch (e) { if (e.name !== 'AbortError') prompt('이 링크를 복사해서 친구에게 보내세요.', u); } },
-  help: () => { S.panel = 'help'; panel(); }, ready: () => net.send({ t: 'ready' }), start: () => { net.send({ t: 'start', mode: S.mode, diff: S.diff, asc: S.asc }); }, lobby: () => net.send({ t: 'lobby' }),
+  full: () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('전체 화면을 쓸 수 없어요.')).then(() => setTimeout(again, 200)); }, ready: () => net.send({ t: 'ready' }), start: () => { net.send({ t: 'start', mode: S.mode, diff: S.diff, asc: S.asc }); }, lobby: () => net.send({ t: 'lobby' }),
 };
+const again = () => { if (S.panel) panel(); else if (!S.st && !net) go(); else refresh(); };
 document.addEventListener('click', e => {
-  unlock(); const b = e.target.closest('button'); if (e.target.id === 'panel') { S.panel = null; return panel(); } if (!b) return; const d = b.dataset;
+  unlock(); const b = e.target.closest('button'); if (e.target.id === 'panel') { S.panel = null; play('close'); return panel(); } if (!b) return; const d = b.dataset; if (!d.a && !d.h && !d.i) play(d.x ? 'close' : d.nav || d.pn ? 'open' : 'ui');
+  if (d.nav) { S.nav = d.nav; return go(); } if (d.pn) { S.panel = d.pn; return panel(); } if (d.tab) { const [a, k] = d.tab.split(':'); S.tabs[a] = k; return again(); } if (d.pick) { const [a, k] = d.pick.split(':'); S.pick[a] = k; return again(); }
+  if (d.o) { const [a, k] = d.o.split(':'); if (a === 'own') S.own = k; else if (a === 'q') data.q = k; else if (a === 'num') data.num = +k; else S[a] = a === 'asc' ? +k : k; store(); opts(); return again(); }
   if (d.t) return T[d.t]?.(); if (d.x) { S.panel = null; panel(); return refresh(); } if (!net) return;
-  if (d.c) net.send({ t: 'class', c: d.c }); if (d.v) net.send({ t: 'vote', i: +d.v }); if (d.p && S.me?.pend && pendReady()) { net.send({ t: 'pend', i: +d.p, id: S.me.pend.id }); play('card'); }
+  if (d.c) net.send({ t: 'class', c: d.c }); if (d.v) net.send({ t: 'vote', i: +d.v }); if (d.p && S.me?.pend && pendReady()) { { const id = S.me.pend.id, pe = $('#pend'); if (pe.classList.contains('took')) return; pe.classList.add('took'); b.classList.add('chosen'); play('card'); setTimeout(() => net?.send({ t: 'pend', i: +d.p, id }), 230); setTimeout(() => { if (S.me?.pend?.id === id) pe.classList.remove('took'); }, 1500); } }
   if (d.b) net.send({ t: 'buy', a: d.b, i: +d.n || 0, k: d.n }); if (d.g) { const [to, n] = d.g.split(':').map(Number); net.send({ t: 'gift', to, n }); } if (d.m) net.send({ t: 'mod', i: +d.m });
   if (d.em) { net.send({ t: 'emote', i: +d.em }); S.panel = null; panel(); } if (d.q) { net.send({ t: 'chat', text: d.q }); $('#chatbox').hidden = true; }
 });
 // HUD 버튼은 누르는 즉시 반응하게 pointerdown을 사용
 $('#hud').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; unlock(); const d = b.dataset; if (d.a) act(d.a); if (d.i) act('item', +d.i); if (d.h) act('card', +d.h); e.preventDefault(); });
 $('#hud').addEventListener('contextmenu', e => e.preventDefault());
-document.addEventListener('input', e => { const v = e.target.value; if (e.target.id === 'vol') { data.vol = +v; vol(); store(); } if (e.target.id === 'mus') { data.mus = +v; vol(); store(); } });
-document.addEventListener('change', e => { if (e.target.id === 'mode') S.mode = e.target.value; if (e.target.id === 'diff') S.diff = e.target.value; if (e.target.id === 'asc') S.asc = +e.target.value; });
+document.addEventListener('input', e => { const v = e.target.value; if (e.target.id === 'vol') { data.vol = +v; vol(); store(); } if (e.target.id === 'mus') { data.mus = +v; vol(); store(); } if (e.target.id === 'shk') { data.shk = +v; opts(); store(); } if (e.target.type === 'range') e.target.style.setProperty('--v', v * 100 + '%'); if (e.target.id === 'name') { data.name = v.trim().slice(0, 10); store(); } });
+document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && e.target.closest('.mi,.way,.mode,.tile,.classes button') && !e.target.closest('.mi,.way,.mode,.tile,.classes button').contains(e.relatedTarget)) play('tick'); });
+// 메뉴는 방향키로도 고를 수 있음
+document.addEventListener('keydown', e => { if (!/^Arrow/.test(e.key) || (playing() && !S.panel) || /INPUT/.test(document.activeElement?.tagName)) return; const root = !$('#panel').hidden ? $('#panel') : $('#screen'), L = [...root.querySelectorAll('button:not(:disabled)')].filter(b => b.offsetParent); if (!L.length) return; const i = L.indexOf(document.activeElement); L[(i + (/Down|Right/.test(e.key) ? 1 : -1) + L.length) % L.length].focus(); e.preventDefault(); });
 $('#chatbox').addEventListener('submit', e => { e.preventDefault(); const i = $('#chatbox input'); if (i.value.trim() && net) net.send({ t: 'chat', text: i.value }); i.value = ''; i.blur(); $('#chatbox').hidden = true; });
-document.addEventListener('keydown', e => { unlock(); if (e.target.id === 'code' && e.key === 'Enter') T.join(); if (e.target.id === 'name' && e.key === 'Enter') (urlCode ? T.join : T.host)(); });
+document.addEventListener('keydown', e => { unlock(); if (e.target.id === 'code' && e.key === 'Enter') T.join(); if (e.target.id === 'name' && e.key === 'Enter' && urlCode) T.join(); });
 addEventListener('beforeunload', e => { if (S.host && !S.solo && playing()) e.preventDefault(); });
 
 // ---------- 조준과 행동 ----------
@@ -71,24 +78,24 @@ function aimPoint() {
 }
 const send = m => { const [ax, ay] = aimPoint(); net.send({ ...m, ax: Math.round(ax), ay: Math.round(ay) }); };
 function act(a, i) {
-  if (a === 'esc') { if (!$('#chatbox').hidden) { $('#chatbox').hidden = true; document.activeElement.blur(); } else if (S.panel) S.panel = null; else if (playing()) S.panel = 'set'; panel(); refresh(); return; }
+  if (a === 'esc') { if (!$('#chatbox').hidden) { $('#chatbox').hidden = true; document.activeElement.blur(); } else if (S.panel) S.panel = null; else if (playing()) S.panel = 'menu'; else if (!S.st && !net && S.nav !== 'home') { S.nav = 'home'; return go(); } panel(); refresh(); return; }
   if (!net || !S.st) return;
-  if (a === 'card') { if (!$('#pend').hidden) { const q = S.me.pend; if (q.opts[i] && pendReady()) { net.send({ t: 'pend', i, id: q.id }); play('card'); } return; } const c = S.me.deck[S.me.hand[i]], my = shown?.p.find(p => p[0] === S.my); if (!c || !my) return; if (lastC[c.id] > 0 || my[8] / 10 < CARDS[c.id].cost) { play('no'); return; } send({ t: 'card', i }); play('card'); }
+  if (a === 'card') { if (!$('#pend').hidden) { const q = S.me.pend; if (q.opts[i] && pendReady()) { $(`#pend [data-p="${i}"]`)?.click(); } return; } const c = S.me.deck[S.me.hand[i]], my = shown?.p.find(p => p[0] === S.my); if (!c || !my) return; if (lastC[c.id] > 0 || my[8] / 10 < CARDS[c.id].cost) { play('no'); return; } send({ t: 'card', i }); play('card'); }
   if (a === 'dodge') send({ t: 'dodge', mx: inp.mx, my: inp.my }); if (a === 'item') send({ t: 'item', i }); if (a === 'ping') send({ t: 'ping' }); if (a === 'use') net.send({ t: 'use' });
-  if (['bag', 'emote', 'set'].includes(a)) { S.panel = S.panel === a ? null : a; panel(); refresh(); } if (a === 'chat') { const c = $('#chatbox'); c.hidden = !c.hidden; if (!c.hidden) c.querySelector('input').focus({ preventScroll: true }); }
+  if (['bag', 'emote', 'menu'].includes(a)) { S.panel = S.panel === a ? null : a; panel(); refresh(); } if (a === 'chat') { const c = $('#chatbox'); c.hidden = !c.hidden; if (!c.hidden) c.querySelector('input').focus({ preventScroll: true }); }
   if (a === 'voice') { if (S.solo) return toast('혼자 할 때는 음성을 쓸 수 없어요.'); voice.toggle().then(b => { S.voice = b; $('[data-a=voice]').classList.toggle('on', b); toast(b ? '음성을 켰어요. 음성을 켠 친구와 대화할 수 있어요.' : '음성을 껐어요.'); }).catch(() => toast('마이크를 쓸 수 없어요. 브라우저의 마이크 권한을 확인해 주세요.')); }
 }
 // ---------- 보간: 두 화면 상태 사이를 부드럽게 ----------
 const L = (a, b, k) => a + (b - a) * k;
 function view(now) {
-  if (!buf.length) return null; const t = now - off - (S.host ? 40 : 115); let i = buf.length - 1; while (i > 0 && buf[i].n > t) i--; const a = buf[i], b = buf[i + 1] || a, k = b === a ? 0 : clamp((t - a.n) / (b.n - a.n), 0, 1), far = (x, y, u, v) => Math.abs(x - u) + Math.abs(y - v) > 70;
+  if (!buf.length) return null; const t = now - off - (S.host ? 62 : 118); let i = buf.length - 1; while (i > 0 && buf[i].n > t) i--; const a = buf[i], b = buf[i + 1] || a, k = b === a ? 0 : clamp((t - a.n) / (b.n - a.n), 0, 1), far = (x, y, u, v) => Math.abs(x - u) + Math.abs(y - v) > 70;
   const mix = (A, B, ix, iy) => { const m = new Map(A.map(o => [o[0], o])); return B.map(o => { const q = m.get(o[0]); if (!q || far(q[ix], q[iy], o[ix], o[iy])) return o; const r = o.slice(); r[ix] = L(q[ix], o[ix], k); r[iy] = L(q[iy], o[iy], k); return r; }); };
   const v = { ...b, p: mix(a.p, b.p, 1, 2), e: mix(a.e, b.e, 2, 3), m: mix(a.m, b.m, 2, 3), z: b.z }; const old = new Map(); for (let j = 0; j < a.b.length; j += 5) old.set(a.b[j], j); v.b = []; for (let j = 0; j < b.b.length; j += 5) { const o = old.get(b.b[j]); let x = b.b[j + 2], y = b.b[j + 3]; if (o != null) { x = L(a.b[o + 2], x, k); y = L(a.b[o + 3], y, k); } v.b.push([b.b[j], b.b[j + 1], x, y, b.b[j + 4] / 10]); }
   if (a.pl && b.pl) v.pl = [L(a.pl[0], b.pl[0], k), b.pl[1], b.pl[2], b.pl[3]]; const P = new Map(a.p.map(p => [p[0], p])); v.p.forEach(p => { const q = P.get(p[0]), r = b.p.find(r => r[0] === p[0]); p.mv = q && r && Math.abs(q[1] - r[1]) + Math.abs(q[2] - r[2]) > .4; }); return v;
 }
 let last = performance.now(), sent = 0, fT = 0;
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; const st = S.st; if (now - fT > 60) { fT = now; faces(now / 1000); }
+  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; const st = S.st; if (now - fT > 33) { fT = now; faces(now / 1000); }
   if (!st || !['play', 'vote', 'over'].includes(st.phase) || !st.rooms.length) { R.camp(now / 1000, dt, st?.phase === 'lobby' ? st.ps : null); return; }
   const v = view(now); if (!v) return; const my = v.p.find(p => p[0] === S.my), srv = buf[buf.length - 1].p.find(p => p[0] === S.my), locked = $('#chatbox').hidden ? 0 : 1;
   const mx = locked ? 0 : inp.mx, my_ = locked ? 0 : inp.my, busyUi = !$('#pend').hidden || (S.panel && S.panel !== 'emote');
@@ -102,5 +109,5 @@ function frame(now) {
   shown = v; R.draw(v, st, S.my, dt, now / 1000); hud(v, near);
   if (net && now - sent > (S.host ? 30 : 45)) { sent = now; const [ax, ay] = aimPoint(); net.send({ t: 'in', mx: +mx.toFixed(2), my: +my_.toFixed(2), fire: inp.fire && !busyUi && !locked, ax: Math.round(ax), ay: Math.round(ay) }); }
 }
-skin(); initIcons(); R.init($('#cv')); setup($('#cv'), act, playing); initQuick(); home(); requestAnimationFrame(frame);
+document.fonts.load('40px BlackHan', '덱'); document.fonts.load('bold 12px Pretendard', '가'); document.fonts.load('bold 12px Galmuri', '1'); opts(); if (isTouch) S.tabs.help = 'touch'; initIcons(); R.init($('#cv')); setup($('#cv'), act, playing); initQuick(); home(); requestAnimationFrame(frame);
 if (args.has('debug')) window.dd = { S, get net() { return net; }, get shown() { return shown; }, get pred() { return pred; }, inp, R };

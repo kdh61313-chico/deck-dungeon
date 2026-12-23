@@ -3,7 +3,7 @@ import { UNLOCKS, xpNeed } from './data.js';
 const KEY = 'deck-dungeon';
 const rand = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(b => (b % 36).toString(36)).join(''); };
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-export const data = { pid: rand(16), name: '', xp: 0, lv: 0, wins: 0, asc: 0, best: 0, star: 0, vol: .5, mus: .35, ...(read(KEY) || {}) };
+export const data = { pid: rand(16), name: '', xp: 0, lv: 0, wins: 0, asc: 0, best: 0, star: 0, vol: .5, mus: .35, shk: 1, q: 'auto', num: 1, ...(read(KEY) || {}) };
 export const store = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { } };
 store();
 export const unlocked = () => UNLOCKS.slice(0, data.lv).map(u => u.join(':'));

@@ -1,5 +1,5 @@
 // 등장인물 모델: 직업 4개와 전직 12개, 적과 보스, 소품
-import { Model } from './model.js';
+import { Model, tween } from './model.js';
 const sin = Math.sin, cos = Math.cos, PI = Math.PI, SK = '#f2bd92', DK = '#241a2c', ST = '#c4d0e6', GD = '#f0b93c', WD = '#8a5630';
 const pol = (a, r, u) => [cos(a) * r, sin(a) * r, u];
 // 사람 모양 뼈대. o: w 걷기 위상, t 숨쉬기 위상, tw 몸통 회전, le 숙이기, rh·lh 손 위치
@@ -29,7 +29,14 @@ export const PC = { pal: ['#f4e6b8', '#c9973a', '#f6f1e2'], ber: ['#8a2024', '#4
 const wing = (m, s, c, f, n = 5, L = 11, u0 = 6) => { for (let i = 0; i < n; i++) { const a = .75 - i * .33 + f, l = L * (1 - i * .13), k = [-2.6 - i * .2, s * (2 + cos(a) * l * .5), u0 + sin(a) * l * .5]; m.E(k, [l * .55, 1.7, .6], i % 2 ? c : '#ffffff', [-.25, s * cos(a), sin(a)]); } };
 const EASE = v => 1 - (1 - v) ** 3;
 // o: w, t, atk 0~1, dir, cast, hurt, guard, roll
+// 자세 섞기: 쉬기와 걷기를 걸음 세기(wa)만큼, 공격은 준비 → 휘두르기 → 되돌아오기로 이어 붙입니다
 export function heroModel(cls, path, yaw, o, sc = 1) {
+  const t = o.t || 0, P = x => { const a = pose(cls, path, yaw, { t, ...x }, sc); return o.w == null || x.guard ? a : tween(a, pose(cls, path, yaw, { t, w: o.w, ...x }, sc), o.wa ?? 1); };
+  if (o.roll != null) return pose(cls, path, yaw, { t, roll: o.roll }, sc); let m = P({});
+  if (o.atk != null) { const k = o.atk, a = P({ atk: Math.min(.999, Math.max(0, (k - .07) / .5)), dir: o.dir }), u = k < .1 ? .55 + k * 4.5 : k > .62 ? 1 - (k - .62) / .38 : 1; m = tween(m, a, u * u * (3 - 2 * u)); }
+  if (o.cast) m = tween(m, P({ cast: 1 }), o.cast); if (o.guard) m = tween(m, P({ guard: 1 }), o.guard); if (o.hurt) m = tween(m, P({ hurt: 1 }), o.hurt); return m;
+}
+function pose(cls, path, yaw, o, sc = 1) {
   o.t ??= 0; const m = new Model(yaw, sc), pc = PC[path], k = o.atk, H = { t: o.t, w: o.w, le: o.hurt ? -.35 : 0, nod: o.hurt ? -.2 : 0 };
   const go = m => {
     if (cls === 'w') {
@@ -46,7 +53,7 @@ export function heroModel(cls, path, yaw, o, sc = 1) {
     }
     if (cls === 'm') {
       const c = pc?.[0] || '#5b4fd0', c2 = pc?.[1] || '#352c86', gem = { ele: '#ff9a4a', sum: '#6affd0', chr: '#ffe27a' }[path] || '#c08aff'; let d = [.1, .22, 1]; H.rh = [3, 6.4, 3.4 + sin(o.t || 0) * .3]; H.lh = [2.4, -4.6, 2]; if (k != null) { const u = sin(Math.min(1, k * 1.5) * PI); d = [.15 + u * 1.5, 0, 1]; H.rh = [4 + u * 3.4, 3.2, 5]; H.lh = [5, -3.4, 5.5]; H.le = u * .2; } else if (o.cast) { H.rh = [2.5, 4, 9.5]; H.lh = [2.5, -5, 9]; H.le = -.14; }
-      H.wr = staff(d, gem, k != null && k < .5 ? 2.8 : o.cast ? 3 : 1.9); H.wl = (m, h) => { if (o.cast) m.E([h[0] + .5, h[1], h[2] + 2.5], 1.8, gem, null, 1); };
+      H.wr = staff(d, gem, k != null && k < .5 ? 2.8 : o.cast ? 3 : 1.9); H.wl = (m, h) => { m.E(o.cast ? [h[0] + .5, h[1], h[2] + 2.5] : h, o.cast ? 1.8 : .3, gem, null, 1); };
       return hum(m, { robe: 1, c, c2, boot: '#4a2f22', trim: GD, slv: c, arm: c2, cape: c2, ar: 1.6, head: m => { face(m); for (let i = 0; i < 5; i++) m.E([2.7 - i * .15, 0, -2 - i * .85], [1.7 - i * .22, 2.5 - i * .45, 1.1], '#eef1fa'); m.E([-1.4, 0, -.3], [3.4, 4.3, 3.6], '#dfe4f2'); m.E([0, 0, 2.7], [7.4, 7.4, .9], c).E([0, 0, 3.6], [4.6, 4.6, 1.2], GD); m.N([0, 0, 3.6], [-.8, 0, 8.6], 4.4, 2.5, c).N([-.8, 0, 8.4], [-2, 0, 11.4], 2.6, 1.3, c).L([-2, 0, 11.4], [-4.4, .4, 12.4], 1.35, .5, c); m.E([4.5, 0, 3.8], 1.1, gem, null, 1); } }, H);
     }
     const c = pc?.[0] || '#f6efdc', c2 = pc?.[1] || '#e0a83a', inq = path === 'inq'; let d = [.5, .3, .9]; H.rh = [3.6, 4.8, 2.8]; H.lh = [3.6, -4, 3]; if (k != null) { const u = EASE(Math.min(1, k * 1.8)), b = sin(u * PI); d = [.2 + u * 1.2, 0, 1.2 - u * 1.1]; H.rh = [3 + b * 4, 3, 9 - u * 4]; H.le = b * .25; H.tw = -.3 * b; } else if (o.cast) { H.rh = [2, 4.4, 10.5]; H.lh = [2, -4.4, 10.5]; d = [0, .1, 1]; H.le = -.16; }
@@ -92,7 +99,11 @@ const F = {
   ghost(m, o) { const u = 6 + sin(o.p) * 1.4; m.E([0, 0, 10 + u], [5.6, 5.6, 6], '#dfe8ff').E([0, 0, 5 + u], [5.6, 5.8, 5], '#c4d2fa'); for (let i = 0; i < 6; i++) { const a = i * PI / 3 + .3; m.E([cos(a) * 4 - 1, sin(a) * 4, .6 + u + sin(o.p * 2 + i) * 1.2], [1.9, 1.9, 2.8], '#c4d2fa'); } for (const s of [-1, 1]) m.E([5, s * 2, 11 + u], [1, 1.1, 1.8], '#28306a').E([3, s * 6, 7 + u + sin(o.p + s) * 1], [2, 2, 1.7], '#dfe8ff'); m.E([5.4, 0, 7.6 + u], [.8, 1.2, 1.5], '#28306a'); },
 };
 export const FOES = Object.keys(F).filter(k => k !== 'arch');
-export function foeModel(k, yaw, o, sc = 1) { const m = new Model(yaw, sc); F[k](m, o); return m; }
+// 적도 걷기(wa), 공격 준비(wk), 달려들기(lk)의 세기로 자세를 섞습니다
+export function foeModel(k, yaw, o, sc = 1) {
+  const B = x => { const m = new Model(yaw, sc); F[k](m, { p: o.p || 0, ...x }); return m; }, W = x => o.w == null ? B(x) : tween(B(x), B({ w: o.w, ...x }), o.wa ?? 1);
+  let m = W({}); if (o.wk || o.wind) m = tween(m, W({ wind: 1 }), o.wk ?? 1); if (o.lk) m = tween(m, W({ lunge: 1 }), o.lk); return m;
+}
 export const FCOL = { slime: ['#58c4f2', '#2a7fc0', '#c8f4ff'], mini: ['#9fe8ff', '#4aa0d0'], lslime: ['#ff7a2c', '#b8301a', '#4a2320'], bat: ['#5a62a8', '#6f5cb8'], icearch: ['#4a78b8', '#cfe4f4'], golem: ['#e8f4fb', '#a9cde2', '#7fd8ff'], wisp: ['#7fe4ff', '#c8f6ff'], imp: ['#d8402c', '#7a1c2c', '#ffb03c'], bomb: ['#3a3650', '#ffb03c'], hound: ['#b8362a', '#ff7a2c', '#5a1a1c'], turtle: ['#7a5a48', '#ff7a2c', '#6f8a4a'], cloud: ['#f6faff', '#b4cdea'], lancer: ['#eadcae', '#4f86d8'], larch: ['#f4ecd0', '#c89c40'], statue: ['#a8a698', '#74725f'], rune: ['#6a3fb0', '#8affd8'], frost: ['#a8dcf6', '#5c9ccc', '#e8fbff'], dragon: ['#c83426', '#ffb050', '#8a221e'], guard: ['#f4dc94', '#e8bc4c', '#fff'], star: ['#4a3696', '#8f5cff', '#ffe27a'] };
 // ---------- 소품 ----------
 const G = {
@@ -107,9 +118,14 @@ const G = {
   pot(m) { m.E([0, 0, 4], [4.4, 4.4, 4.2], '#c8603a').E([0, 0, 5], [4.55, 4.55, .9], '#ffd08a').E([0, 0, 8.4], [2.2, 2.2, 1.6], '#a84828').E([0, 0, 10], [3, 3, .8], '#e07a4c').E([0, 0, 10.4], [1.9, 1.9, .5], '#2a1216'); },
   vase(m) { m.E([0, 0, 5], [3.6, 3.6, 4.6], '#f4ecd8').E([0, 0, 6], [3.75, 3.75, .8], '#4f86d8').E([0, 0, 10.4], [1.7, 1.7, 2], '#e4d6b4').E([0, 0, 12.4], [2.6, 2.6, .7], GD); for (const [f, r, c] of [[1, 0, '#ff7ab0'], [-1, 2, '#ffd23c'], [0, -2, '#ff9ac8']]) m.L([0, 0, 12], [f * 1.4, r * 1.5, 16], .4, .4, '#4f9a4e').E([f * 1.4, r * 1.5, 17], 1.5, c); },
   skull(m) { m.E([0, 0, 3.4], [3.6, 3.2, 3.2], '#e8dcc0').E([2, 0, 1.4], [2.4, 2.2, 1.3], '#d0c2a0'); for (const s of [-1, 1]) m.E([3, s * 1.3, 3.4], [.9, .9, 1], '#2a1820'); m.L([-5, -5, .8], [-1, 6, .8], .7, .7, '#e8dcc0').E([-5, -5, .9], 1.1, '#e8dcc0').E([-1, 6, .9], 1.1, '#e8dcc0'); },
+  idol(m, o, c = ['#d8d0bc', '#b8ae94', '#f4ecd8']) { m.B([0, 0, 1.6], [6.4, 6.4, 1.8], c[1]).B([0, 0, 5.6], [5.2, 5.2, 2.6], c[0]).B([0, 0, 8.8], [5.8, 5.8, .9], c[2]); m.N([0, 0, 9.6], [0, 0, 19], 4.4, 2.8, c[0], 0, .9).E([0, 0, 21], [2.8, 3.9, 3.4], c[0]).E([.4, 0, 27], [2.6, 2.6, 3], c[2]).E([-.8, 0, 27.6], [3, 3.1, 3.3], c[0]); for (const s of [-1, 1]) { m.L([0, s * 3.8, 23], [2.4, s * 3.4, 18], 1.4, 1.1, c[0]).L([2.4, s * 3.4, 18], [4, s * .6, 18.6], 1.1, .9, c[0]); for (let i = 0; i < 5; i++) m.E([-3, s * (3.4 + i * 1.7), 25 + i * 1.6], [.8, 1.3, 5.4 - i * .8], c[2]); } m.L([4.4, 0, 20], [4.8, 0, 10.4], .9, .5, c[2]).B([4.4, 0, 19.4], [.6, 2.6, .5], c[2]).E([4.4, 0, 21.4], .9, c[2]); },
+  spire(m) { for (const [f, r, h, w, l] of [[0, 0, 27, 3.8, -1], [2, -4, 17, 2.8, -3], [1, 4.4, 20, 3, 2.6], [3.4, 1, 11, 2.2, 1], [-1, -7, 10, 2, -5], [0, 7.4, 9, 1.9, 4]]) m.N([f, r, 0], [f * .6, r + l, h * .72], w, w * .82, h > 18 ? '#5cc0f0' : '#3f94d0').N([f * .6, r + l, h * .72], [f * .5, r + l * 1.3, h], w * .82, .2, '#b8f0ff'); m.E([3, -.6, 13], [.7, .7, 6], '#ffffff', null, 1); },
+  fire(m, o, c = ['#6e4644', '#4a2c30', '#946058']) { m.B([0, 0, 1.4], [5, 5, 1.5], c[1]).N([0, 0, 2.8], [0, 0, 11], 2.6, 1.9, c[0]).N([0, 0, 11], [0, 0, 15.4], 2.6, 6.2, '#4a4458').N([0, 0, 15.4], [0, 0, 16.8], 6.6, 6.6, '#8a7a94'); for (let i = 0; i < 7; i++) m.E([cos(i * 2.4) * 3.4, sin(i * 2.4) * 3.6, 17], [1.8, 1.8, 1.1], i % 2 ? '#ff8a2c' : '#c8361c', null, 1); },
+  tree(m) { m.B([0, 0, 3], [5.4, 5.4, 3.2], '#e4dac0').B([0, 0, 6.4], [6, 6, .8], '#f0c860').E([0, 0, 7], [4.6, 4.6, 1], '#5a3a28'); m.L([0, 0, 6], [-.6, .8, 15], 1.6, 1.2, '#7a4e32').L([-.6, .8, 14], [1, 4, 20], 1, .7, '#7a4e32').L([-.6, .8, 14], [0, -3.6, 21], 1, .7, '#7a4e32'); for (const [f, r, u, q, c] of [[0, 0, 24, 6, 0], [1, 5.2, 21, 4.6, 1], [1, -5, 22, 4.8, 0], [0, 2, 28.4, 4.6, 1], [-1, -2.6, 28, 4.2, 0], [3, .6, 20.6, 3.8, 1]]) m.E([f, r, u], [q, q, q * .82], c ? '#ff9ac4' : '#f078aa'); for (let i = 0; i < 9; i++) m.E([4.4 + sin(i) * 1.4, sin(i * 2.4) * 7, 23 + cos(i * 1.7) * 5], .9, '#ffe4f0', null, 1); },
+  orb(m, o, c = ['#4c3e84', '#322860', '#9c84e8']) { m.B([0, 0, 1.6], [5.6, 5.6, 1.8], c[1]).N([0, 0, 3], [0, 0, 12], 3.8, 2.6, c[0]).N([0, 0, 12], [0, 0, 14], 2.6, 5, c[2]); m.E([0, 0, 22], 4.8, '#8f5cff').E([1.6, -1.2, 23.4], [3.2, 2.4, 2.4], '#e0c8ff', null, 1); for (let i = 0; i < 22; i++) { const a = i / 22 * PI * 2; m.E([cos(a) * 8, sin(a) * 8, 22 + sin(a) * 2.4], .6, '#ffe27a', null, 1); } },
   brazier(m) { for (const a of [0, 2.1, 4.2]) m.L([cos(a) * 4, sin(a) * 4, 0], [0, 0, 7], .8, .8, '#4a4458'); m.E([0, 0, 9], [5, 5, 2.4], '#6a6280').E([0, 0, 10.8], [4.2, 4.2, 1.2], '#ff7a2c', null, 1); },
   column(m, o, c = ['#d8d0bc', '#b8ae94', '#f4ecd8']) { m.B([0, 0, 1.6], [6.6, 6.6, 1.8], c[1]); m.N([0, 0, 3], [0, 0, 33], 5.2, 4.6, c[0]); for (let i = 0; i < 12; i++) { const a = i * PI / 6 + .26; m.N([cos(a) * 5, sin(a) * 5, 4.4], [cos(a) * 4.45, sin(a) * 4.45, 31.5], .55, .5, c[1]); } m.E([0, 0, 33], [5.8, 5.8, 1.6], c[2]).B([0, 0, 35.6], [7, 7, 1.6], c[2]); },
 };
 export const colC = [['#7fa8c8', '#54789c', '#d8f0fc'], ['#6e4644', '#4a2c30', '#946058'], ['#e4dac0', '#bcae8c', '#f0c860'], ['#4c3e84', '#322860', '#9c84e8']];
-export function propModel(k, i) { const m = new Model(PI / 2); G[k](m, {}, i != null ? colC[i] : undefined); return m; }
+export function propModel(k, i) { const m = new Model(PI / 2); G[k](m, {}, i != null ? colC[i] : undefined, i); return m; }
 // 원소, 물약 같은 그림은 sprites.js의 아이콘을 씁니다

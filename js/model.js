@@ -1,6 +1,6 @@
 // 작은 입체 모델을 픽셀 아트로 구워 내는 렌더러. 타원체와 상자를 투영하고, 색 단계(램프)와 외곽선을 입힙니다.
 // 좌표는 [앞, 오른쪽, 위] (게임 단위). 1단위 = 2픽셀.
-import { tone } from './sprites.js';
+import { tone } from './color.js';
 const S = Math.sin(.6), C = Math.cos(.6), TAU = Math.PI * 2;
 const mix = (a, i, b, j) => [a[0] * i + b[0] * j, a[1] * i + b[1] * j, a[2] * i + b[2] * j], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const u32 = h => (255 << 24 | parseInt(h.slice(5, 7), 16) << 16 | parseInt(h.slice(3, 5), 16) << 8 | parseInt(h.slice(1, 3), 16)) >>> 0;
@@ -17,7 +17,7 @@ export class Model {
   // 원뿔: p에서 q까지 반지름이 a에서 b로 변함. fl은 앞뒤 납작한 정도
   N(p, q, a, b, c, g, fl = 1) { const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(...d); this.p.push({ c: this.pt([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2]), a: this.ax(d), r: [l / 2, Math.max(a, b), Math.max(a, b) * fl], cone: [(a + b) / 2, (b - a) / l], fl, h: c, g }); return this; }
   L(p, q, a, b, c, g) { return this.N(p, q, a, b, c, g).E(p, a, c, null, g).E(q, b, c, null, g); }
-  bake() {
+  raster() { // 화면 없이 픽셀만 계산 (워커에서도 실행됨)
     const k = 2 * this.sc; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const q of this.p) { const { a, r } = q, e = i => q.box || q.cone ? Math.abs(a[0][i]) * r[0] + Math.abs(a[1][i]) * r[1] + Math.abs(a[2][i]) * r[2] : Math.hypot(a[0][i] * r[0], a[1][i] * r[1], a[2][i] * r[2]); q.x = q.c[0] * k; q.y = q.c[1] * k; q.ex = e(0) * k; q.ey = e(1) * k; x0 = Math.min(x0, q.x - q.ex); x1 = Math.max(x1, q.x + q.ex); y0 = Math.min(y0, q.y - q.ey); y1 = Math.max(y1, q.y + q.ey); }
     x0 = Math.floor(x0) - 2; y0 = Math.floor(y0) - 2; const W = Math.ceil(x1) + 2 - x0, H = Math.ceil(y1) + 2 - y0, N = W * H, Z = new Float32Array(N).fill(-1e9), Lv = new Float32Array(N), rim = new Uint8Array(N), id = new Int16Array(N).fill(-1), cols = [];
@@ -36,18 +36,24 @@ export class Model {
         const n = j * W + i, z = d + c[2]; if (z <= Z[n]) continue; Z[n] = z; id[n] = ci; const L = nx * -.5 + ny * -.62 + nz * .6; Lv[n] = q.g ? 3.3 + nz * 2.5 : 1.5 + L * 3.6 + (L > .93 ? 1 : 0); rim[n] = !q.g && nx > .55 && nz < .62 && ny < .5 ? 1 : 0;
       }
     }
-    const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }, c = mk(), w = mk(), x = c.getContext('2d'), y = w.getContext('2d'), A = x.createImageData(W, H), B = y.createImageData(W, H), da = new Uint32Array(A.data.buffer), db = new Uint32Array(B.data.buffer), R = cols.map(ramp), gap = 2.4 * Math.max(.8, this.sc);
+    const da = new Uint32Array(N), R = cols.map(ramp), gap = 2.4 * Math.max(.8, this.sc);
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-      const n = j * W + i, q = id[n]; if (q < 0) { let o = -1, bz = -1e9; if (i > 0 && id[n - 1] >= 0 && Z[n - 1] > bz) { bz = Z[n - 1]; o = id[n - 1]; } if (i < W - 1 && id[n + 1] >= 0 && Z[n + 1] > bz) { bz = Z[n + 1]; o = id[n + 1]; } if (j > 0 && id[n - W] >= 0 && Z[n - W] > bz) { bz = Z[n - W]; o = id[n - W]; } if (j < H - 1 && id[n + W] >= 0 && Z[n + W] > bz) o = id[n + W]; if (o >= 0) { da[n] = R[o].k; db[n] = 0xffffffff; } continue; }
+      const n = j * W + i, q = id[n]; if (q < 0) { let o = -1, bz = -1e9; if (i > 0 && id[n - 1] >= 0 && Z[n - 1] > bz) { bz = Z[n - 1]; o = id[n - 1]; } if (i < W - 1 && id[n + 1] >= 0 && Z[n + 1] > bz) { bz = Z[n + 1]; o = id[n + 1]; } if (j > 0 && id[n - W] >= 0 && Z[n - W] > bz) { bz = Z[n - W]; o = id[n - W]; } if (j < H - 1 && id[n + W] >= 0 && Z[n + W] > bz) o = id[n + W]; if (o >= 0) da[n] = R[o].k; continue; }
       let l = Lv[n]; const z = Z[n]; if ((i > 0 && Z[n - 1] - z > gap) || (i < W - 1 && Z[n + 1] - z > gap) || (j > 0 && Z[n - W] - z > gap) || (j < H - 1 && Z[n + W] - z > gap)) l -= 2.2; l += (i + j) % 2 ? .13 : -.13;
-      da[n] = rim[n] && l < 3 && l > .4 ? R[q].rim : R[q].r[Math.max(0, Math.min(6, Math.round(l)))]; db[n] = 0xffffffff;
+      da[n] = rim[n] && l < 3 && l > .4 ? R[q].rim : R[q].r[Math.max(0, Math.min(6, Math.round(l)))];
     }
-    x.putImageData(A, 0, 0); y.putImageData(B, 0, 0); c.white = w; c.ax = -x0; c.ay = -y0; return c;
+    return { w: W, h: H, ax: -x0, ay: -y0, d: da };
   }
+  bake() { return toCanvas(this.raster()); }
 }
-// 필요한 장면만 그때그때 굽고 저장합니다. 한 화면에서 너무 오래 굽지 않게 제한해요.
-const cache = new Map(), last = {}; let spent = 0; export const budget = () => { spent = 0; };
-export function frame(kind, key, build) {
-  const k = kind + key; let c = cache.get(k); if (!c) { if (spent > 7 && last[kind]) return last[kind]; const t = performance.now(); c = build().bake(); spent += performance.now() - t; cache.set(k, c); if (cache.size > 2600) { let n = 500; for (const q of cache.keys()) { if (!n--) break; cache.delete(q); } } } return last[kind] = c;
+export function toCanvas({ w, h, ax, ay, d }) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(d.buffer), w, h), 0, 0); c.ax = ax; c.ay = ay; return c; }
+// 맞았을 때 쓰는 흰 실루엣은 필요할 때만 만듦
+const white = c => c.white ||= (() => { const w = document.createElement('canvas'), x = w.getContext('2d'); w.width = c.width; w.height = c.height; x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, w.width, w.height); return w; })();
+export const blit = (c, im, x, y, wh) => c.drawImage(wh ? white(im) : im, x - im.ax / 2, y - im.ay / 2, im.width / 2, im.height / 2);
+// 두 자세의 중간 자세. 부위 순서가 같으므로 하나씩 섞고, 한쪽에만 있는 부위는 가까운 쪽을 따름
+const lp = (a, b, k) => a + (b - a) * k, lv = (a, b, k) => a.map((v, i) => lp(v, b[i], k));
+export function tween(a, b, k) {
+  if (k <= .01) return a; if (k >= .99) return b; const A = a.p, B = b.p, near = k > .5 ? B : A, n = Math.min(A.length, B.length), o = [];
+  for (let i = 0; i < n; i++) { const p = A[i], q = B[i]; o.push(!p.box !== !q.box || !p.cone !== !q.cone ? near[i] : { ...near[i], c: lv(p.c, q.c, k), a: p.a.map((v, j) => { const w = lv(v, q.a[j], k), l = Math.hypot(...w); return l < .2 ? near[i].a[j] : w.map(e => e / l); }), r: lv(p.r, q.r, k), cone: p.cone && lv(p.cone, q.cone, k) }); }
+  a.p = o.concat(near.slice(n)); return a;
 }
-export const blit = (c, im, x, y, white) => c.drawImage(white ? im.white : im, x - im.ax / 2, y - im.ay / 2, im.width / 2, im.height / 2);
