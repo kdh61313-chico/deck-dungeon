@@ -1,6 +1,7 @@
 // 적과 보스, 소품 모델
 import { tween } from './model.js';
 import { Model, hum, face, sword, axe, bow, staff, mace, shield, spear, gun, wing, pol, SK, DK, ST, GD, WD } from './rig.js';
+import { F2, G2, COL2 } from './cast2.js';
 export { heroModel, PC } from './hero.js';
 const sin = Math.sin, cos = Math.cos, PI = Math.PI;
 // ---------- 적 ----------
@@ -45,7 +46,8 @@ export function foeModel(k, yaw, o, sc = 1) {
   const B = x => { const m = new Model(yaw, sc); F[k](m, { p: o.p || 0, ...x }); return m; }, W = x => o.w == null ? B(x) : tween(B(x), B({ w: o.w, ...x }), o.wa ?? 1);
   let m = W({}); if (o.wk || o.wind) m = tween(m, W({ wind: 1 }), o.wk ?? 1); if (o.lk) m = tween(m, W({ lunge: 1 }), o.lk); return m;
 }
-export const FCOL = { slime: ['#58c4f2', '#2a7fc0', '#c8f4ff'], mini: ['#9fe8ff', '#4aa0d0'], lslime: ['#ff7a2c', '#b8301a', '#4a2320'], bat: ['#5a62a8', '#6f5cb8'], icearch: ['#4a78b8', '#cfe4f4'], golem: ['#e8f4fb', '#a9cde2', '#7fd8ff'], wisp: ['#7fe4ff', '#c8f6ff'], imp: ['#d8402c', '#7a1c2c', '#ffb03c'], bomb: ['#3a3650', '#ffb03c'], hound: ['#b8362a', '#ff7a2c', '#5a1a1c'], turtle: ['#7a5a48', '#ff7a2c', '#6f8a4a'], cloud: ['#f6faff', '#b4cdea'], lancer: ['#eadcae', '#4f86d8'], larch: ['#f4ecd0', '#c89c40'], statue: ['#a8a698', '#74725f'], rune: ['#6a3fb0', '#8affd8'], frost: ['#a8dcf6', '#5c9ccc', '#e8fbff'], dragon: ['#c83426', '#ffb050', '#8a221e'], guard: ['#f4dc94', '#e8bc4c', '#fff'], star: ['#4a3696', '#8f5cff', '#ffe27a'] };
+Object.assign(F, F2);
+export const FCOL = { ...COL2, slime: ['#58c4f2', '#2a7fc0', '#c8f4ff'], mini: ['#9fe8ff', '#4aa0d0'], lslime: ['#ff7a2c', '#b8301a', '#4a2320'], bat: ['#5a62a8', '#6f5cb8'], icearch: ['#4a78b8', '#cfe4f4'], golem: ['#e8f4fb', '#a9cde2', '#7fd8ff'], wisp: ['#7fe4ff', '#c8f6ff'], imp: ['#d8402c', '#7a1c2c', '#ffb03c'], bomb: ['#3a3650', '#ffb03c'], hound: ['#b8362a', '#ff7a2c', '#5a1a1c'], turtle: ['#7a5a48', '#ff7a2c', '#6f8a4a'], cloud: ['#f6faff', '#b4cdea'], lancer: ['#eadcae', '#4f86d8'], larch: ['#f4ecd0', '#c89c40'], statue: ['#a8a698', '#74725f'], rune: ['#6a3fb0', '#8affd8'], frost: ['#a8dcf6', '#5c9ccc', '#e8fbff'], dragon: ['#c83426', '#ffb050', '#8a221e'], guard: ['#f4dc94', '#e8bc4c', '#fff'], star: ['#4a3696', '#8f5cff', '#ffe27a'] };
 // ---------- 소품 ----------
 const G = {
   kiosk(m) { m.B([0, 0, 8], [6, 12, 8], '#5a6a8c').B([6.2, 0, 11], [.6, 9.6, 4], '#15323a').B([6.6, 0, 11], [.5, 8.8, 3.3], '#3fe0b8', null, 1); for (let i = -2; i < 3; i++) m.E([7.6, i * 3.6, 9.6 + (i & 1)], [.9, 1.2, 1.7], ['#ff5a5a', '#5a9aff', '#ffd23c', '#c08aff', '#7df08a'][i + 2]); m.B([7, 0, 4], [1, 10, .8], '#c8d4ec').B([6.4, 6, 4.8], [.6, 2.4, 1.2], '#ffd23c', null, 1).B([0, 0, 1], [7, 13, 1.2], '#3a4560'); for (let i = -3; i < 4; i++) m.in([7, i * 3.9, 19.4], [0, .5, 0], m => m.B([0, 0, 0], [4.6, 2, .8], i & 1 ? '#fff4e0' : '#e8463c').E([4.4, 0, -.6], [1, 2, 1.7], i & 1 ? '#fff4e0' : '#e8463c')); m.B([0, 0, 19], [6, 13.6, 1.8], '#a82c2c').B([1, 0, 24.5], [1.4, 8, 3.2], '#2a3350').B([2.6, 0, 24.5], [.4, 6.8, 2.2], '#ffd23c', null, 1); for (const s of [-1, 1]) m.E([3, s * 12.4, 22], 1.6, '#fff0a0', null, 1); },
@@ -67,6 +69,7 @@ const G = {
   brazier(m) { for (const a of [0, 2.1, 4.2]) m.L([cos(a) * 4, sin(a) * 4, 0], [0, 0, 7], .8, .8, '#4a4458'); m.E([0, 0, 9], [5, 5, 2.4], '#6a6280').E([0, 0, 10.8], [4.2, 4.2, 1.2], '#ff7a2c', null, 1); },
   column(m, o, c = ['#d8d0bc', '#b8ae94', '#f4ecd8']) { m.B([0, 0, 1.6], [6.6, 6.6, 1.8], c[1]); m.N([0, 0, 3], [0, 0, 33], 5.2, 4.6, c[0]); for (let i = 0; i < 12; i++) { const a = i * PI / 6 + .26; m.N([cos(a) * 5, sin(a) * 5, 4.4], [cos(a) * 4.45, sin(a) * 4.45, 31.5], .55, .5, c[1]); } m.E([0, 0, 33], [5.8, 5.8, 1.6], c[2]).B([0, 0, 35.6], [7, 7, 1.6], c[2]); },
 };
-export const colC = [['#7fa8c8', '#54789c', '#d8f0fc'], ['#6e4644', '#4a2c30', '#946058'], ['#e4dac0', '#bcae8c', '#f0c860'], ['#4c3e84', '#322860', '#9c84e8']];
+export const colC = [['#7fa8c8', '#54789c', '#d8f0fc'], ['#6e4644', '#4a2c30', '#946058'], ['#e4dac0', '#bcae8c', '#f0c860'], ['#4c3e84', '#322860', '#9c84e8'], ['#d8b48c', '#8c6a4a', '#f4e0b8']];
+Object.assign(G, G2);
 export function propModel(k, i) { const m = new Model(PI / 2); G[k](m, {}, i != null ? colC[i] : undefined, i); return m; }
 // 원소, 물약 같은 그림은 sprites.js의 아이콘을 씁니다

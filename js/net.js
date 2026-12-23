@@ -1,7 +1,7 @@
 // 친구끼리 직접 연결(WebRTC). 방장의 브라우저가 게임 서버 역할을 합니다.
 import { Game } from './sim.js';
 import { saveRun, clearRun } from './save.js';
-const VER = 1, PRE = 'deck-dungeon-v1-', q = new URLSearchParams(location.search);
+const VER = 2, PRE = 'deck-dungeon-v2-', q = new URLSearchParams(location.search);
 // ?peer=주소:포트 를 붙이면 직접 띄운 PeerJS 서버를 씁니다 (개발용)
 const OPT = q.get('peer') ? { host: q.get('peer').split(':')[0], port: +q.get('peer').split(':')[1], path: '/', secure: false } : {};
 const mkPeer = id => id ? new Peer(id, OPT) : new Peer(OPT);
@@ -19,7 +19,7 @@ export class Host {
   }
   open() {
     return new Promise((res, rej) => {
-      const go = () => { if (this.stop) return; this.g.join(this.me.pid, this.me.name, this.me.unlocks); this.stop = clock(1000 / 30, () => this.tick()); res(this.code); };
+      const go = () => { if (this.stop) return; this.g.join(this.me.pid, this.me.name, this.me.prof); this.stop = clock(1000 / 30, () => this.tick()); res(this.code); };
       if (this.me.solo) return go();
       let ok = false; const p = this.peer = mkPeer(PRE + this.code); const t = setTimeout(() => { if (!ok) { p.destroy(); rej(ERR.network); } }, 15000);
       p.on('open', () => { ok = true; clearTimeout(t); go(); });
@@ -31,12 +31,12 @@ export class Host {
   accept(c) {
     let L = null; const tm = setTimeout(() => { if (!L) c.close(); }, 15000);
     c.on('data', s => {
-      if (typeof s !== 'string' || s.length > 4000) return; const m = parse(s); if (!m) return;
+      if (typeof s !== 'string' || s.length > 6000) return; const m = parse(s); if (!m) return;
       if (!L) {
         if (m.t !== 'hello' || typeof m.pid !== 'string' || m.pid.length < 8 || m.pid === this.me.pid) return c.close(); clearTimeout(tm); const old = this.links.get(m.pid);
         if (c.label === 'fast') { if (old) { old.fast = c; L = old; } else c.close(); return; }
         if (m.ver !== VER) { c.send(JSON.stringify({ t: 'bye', text: '게임 버전이 달라요. 새로고침한 뒤 다시 들어와 주세요.' })); return setTimeout(() => c.close(), 500); }
-        const p = this.g.join(m.pid, String(m.name || '').slice(0, 10), Array.isArray(m.unlocks) ? m.unlocks.map(String).slice(0, 40) : []);
+        const p = this.g.join(m.pid, String(m.name || '').slice(0, 10), m.prof && typeof m.prof === 'object' ? m.prof : {});
         if (!p) { c.send(JSON.stringify({ t: 'bye', text: '방이 가득 찼어요 (최대 4명).' })); return setTimeout(() => c.close(), 500); }
         L = { pid: m.pid, ctl: c, fast: null, seen: performance.now() }; this.links.set(m.pid, L); if (old && old.ctl !== c) old.ctl.close(); c.send(JSON.stringify({ t: 'hi', i: p.i })); this.sv = -1; p.priv = 1; return;
       }
@@ -51,7 +51,7 @@ export class Host {
     if (['start', 'lobby'].includes(m.t)) return; try { this.g.cmd(pid, m); } catch (e) { console.error(e); }
   }
   send(m) {
-    if (m.t === 'start') { this.g.start(m.mode, m.diff, m.asc); return; } if (m.t === 'lobby') { this.g.toLobby(); return; }
+    if (m.t === 'start') { this.g.start(m.mode, m.diff, m.asc, m.o); return; } if (m.t === 'lobby') { this.g.toLobby(); return; }
     this.recv(this.me.pid, m);
   }
   tick() {
@@ -62,7 +62,6 @@ export class Host {
     for (const m of g.out) { const { _to, ...r } = m, s = JSON.stringify(r); if (!_to || _to === this.me.pid) this.on.msg(r); for (const L of this.links.values()) if (!_to || _to === L.pid) this.rel(L, s); } g.out = [];
     if (g.sv !== this.sv || ++this.idle > 60) { this.sv = g.sv; this.idle = 0; const st = g.state(), s = JSON.stringify(st); this.on.msg(st); for (const L of this.links.values()) this.rel(L, s); }
     for (const p of g.players) if (p.priv && p.on) { p.priv = 0; const m = g.priv(p); if (p.pid === this.me.pid) this.on.msg(m); else { const L = this.links.get(p.pid); if (L) this.rel(L, JSON.stringify(m)); } }
-    if (g.phase === 'lobby') { g.fx = []; return; }
     const s = g.snap(); this.fxq.push(...s.fx); const me = g.P(this.me.pid); this.on.msg({ ...s, c: me ? g.cdsOf(me) : {} });
     if (++this.k % 2 === 0) { s.fx = this.fxq.slice(-160); this.fxq = []; if (!this.links.size) return; const j = JSON.stringify(s).slice(0, -1); for (const L of this.links.values()) { const p = g.P(L.pid); if (!p) continue; const f = L.fast?.open ? L.fast : L.ctl, ch = f.dataChannel; if (ch && ch.bufferedAmount > 60000) continue; try { f.send(`${j},"c":${JSON.stringify(g.cdsOf(p))}}`); } catch { } } }
   }
@@ -80,7 +79,7 @@ export class Client {
       p.on('error', e => fail(errText(e))); p.on('call', c => this.on.call?.(c));
       p.on('disconnected', () => { if (done && !this.closed) setTimeout(() => { if (!p.destroyed) try { p.reconnect(); } catch { } }, 2000); });
       p.on('open', () => {
-        const hello = JSON.stringify({ t: 'hello', ver: VER, pid: this.me.pid, name: this.me.name, unlocks: this.me.unlocks }), c = this.ctl = p.connect(PRE + this.code, { label: 'ctl', serialization: 'raw', reliable: true });
+        const hello = JSON.stringify({ t: 'hello', ver: VER, pid: this.me.pid, name: this.me.name, prof: this.me.prof }), c = this.ctl = p.connect(PRE + this.code, { label: 'ctl', serialization: 'raw', reliable: true });
         const recv = s => { const m = parse(s); if (!m) return; this.seen = performance.now(); if (m.t === 'bye') { this.closed = true; if (!done) return fail(m.text); this.on.bye(m.text); return this.close(); }
           if (m.t === 'hi') { if (!done) { done = true; clearTimeout(tm); res(this.code); this.watch(); } const f = this.fast = p.connect(PRE + this.code, { label: 'fast', serialization: 'raw', reliable: false }); f.on('open', () => f.send(hello)); f.on('data', recv); return; } this.on.msg(m); };
         c.on('open', () => c.send(hello)); c.on('data', recv); c.on('close', () => { this.seen = 0; });

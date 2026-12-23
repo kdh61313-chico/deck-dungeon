@@ -20,7 +20,7 @@ export function drawHero(c, cls, path, x, y, o) {
   c.save(); c.globalAlpha = al; c.translate(ro2(x + Math.cos(o.aim) * push + hx), ro2(y + Math.sin(o.aim) * push * .7)); if (sx !== 1 || sy !== 1) c.scale(sx, sy); const wh = o.white || o.hurt > .7;
   blit(c, get('L', L), 0, 0, wh); blit(c, get('U', U), ro2(sw * Math.sin(o.aim)), ro2(-bob * .82), wh); c.restore();
 }
-const HOP = { slime: 1, mini: 1, lslime: 1 }, FLOAT = { bat: 1, cloud: 1, wisp: 1, guard: 1, star: 1, ghost: 1 };
+const HOP = { slime: 1, mini: 1, lslime: 1, jelly: 1 }, FLOAT = { boo: 1, spark: 1, harpy: 1, prism: 1, drone: 1, witch: 1, turret: 1, bat: 1, cloud: 1, wisp: 1, guard: 1, star: 1, ghost: 1 };
 // o: {slot, t, id, yaw, walk, wa, wind(초), lunge 0~1, flash, s, al, big}
 export function drawFoe(c, k, x, y, o) {
   const bs = ENEMIES[k]?.boss, n = 16, yaw = Q(o.yaw ?? .9, n), t = o.t + (o.id % 17) * .37, N = bs ? 24 : 16, wa = o.walk != null && !FLOAT[k] ? lv(o.wa ?? 1, 2) : 0, sc = o.big ? 1.45 : k === 'mini' ? .68 : o.sc || 1, f = {};

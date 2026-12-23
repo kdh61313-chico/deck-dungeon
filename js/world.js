@@ -10,7 +10,7 @@ export class World {
     Object.assign(this, { mode, diff, asc: asc | 0, phase: 'play', chapter: 0, zone: 0, path: [], curses: [], mut: (o.mut || []).filter(k => MUTS[k]), day: o.day || '', gem: 0, revives: 0, shards: [], over: null, won: false, endT: 0, stats: { rooms: 0, bosses: 0, time: 0, wave: 0 }, secretStep: 2 + ri(STEPS - 3), seenEv: [] }); this.pickBoss();
     if (this.mu('curse')) { this.addCurse(); this.addCurse(); }
     for (const p of this.players) {
-      p.ready = false; this.initP(p); p.gold = 0; p.cnt = {};
+      p.ready = false; this.initP(p); p.gold = 40; p.cnt = {};
       if (this.mu('gift')) this.gainArt(p); if (this.mu('fuse')) { const c = shuffle(this.poolCards(p)).slice(0, 2); p.deck.push({ id: c.join('+'), lv: 0 }); this.redeal(p); }
     }
     if (mode === 'endless') { for (const p of this.players) { p.gold = 80; this.queueCard(p); this.queueCard(p); } this.goRoom('arena', { stay: 1 }); } else this.goRoom('start', { stay: 1 });
@@ -90,7 +90,7 @@ export class World {
   spawnWave(r) {
     const n = Math.max(1, this.on().length), ch = CHAPTERS[this.chapter], w = this.stats.wave;
     if (r.kind === 'boss' || (r.kind === 'arena' && w % 5 === 0 && this.wv === 0)) { this.spawn(r.kind === 'boss' ? this.boss : pick(ch.bosses), CX, CY - 50, .1); return; }
-    let pts = (6 + this.dep() * 1.4 + this.chapter * .6 + (r.kind === 'arena' ? Math.min(8, w * .5) : 0)) * (.62 + .38 * n) * (this.cu('swarm') ? 1.3 : 1) * (this.mu('giant') ? .7 : 1);
+    let pts = (6 + this.dep() * 1.4 + this.chapter * 1.6 + (r.kind === 'arena' ? Math.min(8, w * .5) : 0)) * (.62 + .38 * n) * (this.cu('swarm') ? 1.3 : 1) * (this.mu('giant') ? .7 : 1);
     if (this.wv === 0 && (r.type === 'elite' || this.mu('elites'))) { const k = pick(ch.foes.filter(k => ENEMIES[k].cost >= 2)), [x, y] = this.spot(110); this.spawn(k, x, y, .8, true); pts *= .6; }
     if (r.type === 'gold' && this.wv === 1) { const [x, y] = this.spot(80); this.spawn('mimic', x, y, .8); }
     const kinds = shuffle([...ch.foes]).slice(0, 3), cheap = ch.foes.filter(k => ENEMIES[k].cost <= 2); let cap = 26;
@@ -99,7 +99,7 @@ export class World {
   spawn(k, x, y, delay = 0, elite) {
     const d = ENEMIES[k], n = Math.max(1, this.on().length), w = this.stats.wave, G = this.mu('giant') && !d.boss;
     let hp = d.hp * DIFF[this.diff].hp * (this.asc >= 1 ? 1.12 : 1) * (1 + this.dep() * .1) * (1 + w * .06 + w ** 2 * .006) * (this.cu('tough') ? 1.2 : 1) * (G ? 1.7 : 1);
-    hp *= d.boss ? (.45 + .55 * n) * (this.asc >= 6 ? 1.2 : 1) : (.8 + .2 * n); if (elite) hp *= 4.2;
+    hp *= (d.boss ? [.92, 1.25, 1.45, 1.35] : [1, 1.45, 1.95, 1.9])[this.chapter] ?? 1; hp *= d.boss ? (n < 2 ? .85 : .45 + .55 * n) * (this.asc >= 6 ? 1.2 : 1) : (.75 + .25 * n); if (elite) hp *= 4.2;
     const mk = () => { this.enemies.push({ id: this.id(), k, x, y, vx: 0, vy: 0, kx: 0, ky: 0, hp, mhp: hp, r: d.r + (elite ? 3 : 0) + (G ? 2 : 0), dmg: d.dmg * (elite ? 1.25 : 1) * (1 + w * .035), boss: d.boss, elite, cd: rnd(1.8, .8), st: {}, t: 0, s: 0 }); this.f('burst', x | 0, y | 0, '#ffffff', 8); };
     if (delay) { this.pendSpawn = (this.pendSpawn || 0) + 1; this.f('spawn', x | 0, y | 0, Math.round(delay * 100)); this.after(delay, () => { this.pendSpawn--; mk(); }); } else mk();
   }

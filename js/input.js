@@ -10,7 +10,7 @@ export function setup(cv, act, playing) {
     if (e.isComposing) return; if (e.code === 'Escape') { act('esc'); return; } if (typing()) return;
     if (e.code === 'Enter') { if (playing()) { e.preventDefault(); act('chat'); } return; } if (!playing()) return;
     if (MOVE[e.code]) { keys.add(e.code); upd(); e.preventDefault(); return; } if (e.repeat) return;
-    const m = { Space: ['dodge'], Digit1: ['card', 0], Digit2: ['card', 1], Digit3: ['card', 2], Digit4: ['card', 3], KeyQ: ['item', 0], KeyR: ['item', 1], KeyE: ['use'], KeyF: ['use'], Tab: ['bag'], KeyI: ['bag'], KeyG: ['ping'], KeyT: ['emote'], KeyV: ['voice'], KeyJ: ['fire'] }[e.code]; if (m) { e.preventDefault(); if (m[0] === 'fire') inp.fire = true; else act(...m); }
+    const m = { Space: ['dodge'], Digit1: ['card', 0], Digit2: ['card', 1], Digit3: ['card', 2], Digit4: ['card', 3], KeyQ: ['item', 0], KeyR: ['item', 1], KeyE: ['use'], KeyF: ['use'], Tab: ['bag'], KeyI: ['bag'], KeyG: ['ping'], KeyT: ['emote'], KeyV: ['voice'], KeyC: ['grab'], KeyJ: ['fire'] }[e.code]; if (m) { e.preventDefault(); if (m[0] === 'fire') inp.fire = true; else act(...m); }
   });
   addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyJ') inp.fire = false; upd(); });
   addEventListener('blur', () => { keys.clear(); upd(); inp.fire = false; });
