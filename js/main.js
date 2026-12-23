@@ -1,0 +1,105 @@
+// 시작점: 화면 전환, 입력 전송, 화면 상태 보간
+import { Host, Client, Voice } from './net.js';
+import { data, store, unlocked, reward, loadRun, clearRun } from './save.js';
+import { S, $, toast, log, title, busy, lobby, vote, result, clearScreen, pend, pendReady, panel, hud, minimap, initQuick } from './ui.js';
+import * as R from './render.js';
+import { inp, setup, isTouch } from './input.js';
+import { play, unlock, vol, scene } from './audio.js';
+import { stepPlayer, clamp, PW, PH } from './map.js';
+import { CARDS, CHAPTERS } from './data.js';
+
+let net = null, voice = null, buf = [], off = null, pred = null, shown = null, lastC = {}, near = '', roomKey = '', overSeen = null;
+const args = new URLSearchParams(location.search), urlCode = (args.get('r') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+const playing = () => S.st?.phase === 'play' && !!net;
+const runInfo = () => { const r = loadRun(); if (!r) return ''; try { const o = JSON.parse(r.s); return o.mode === 'endless' ? '무한 모드' : `${CHAPTERS[o.chapter].name}, 방 ${r.code}`; } catch { return ''; } };
+const home = () => { S.st = S.me = S.my = S.panel = null; buf = []; off = null; pred = shown = null; roomKey = ''; overSeen = null; scene.ch = -1; scene.boss = false; $('#hud').hidden = true; $('#net').hidden = true; $('#pend').hidden = true; panel(); title(urlCode, runInfo()); };
+function quit() { if (voice?.stream) voice.toggle(); net?.close(); net = voice = null; S.voice = false; home(); }
+
+const on = {
+  msg(m) {
+    if (m.t === 's') { const now = performance.now(), o = now - m.n; if (off == null || o < off || o - off > 1500) off = o; else off += (o - off) * .004; if (buf.length && m.n < buf[buf.length - 1].n) { if (buf[buf.length - 1].n - m.n < 3000) { R.fx(m.fx, { me: S.my }); return; } buf = []; off = o; } buf.push(m); if (buf.length > 30) buf.shift(); lastC = m.c || lastC; if (S.st) R.fx(m.fx, { me: S.my }); }
+    else if (m.t === 'st') { S.st = m; const k = m.phase + m.chapter + m.zone + m.ztype + m.cur; if (k !== roomKey) { roomKey = k; buf = []; pred = null; R.clearFx(); if (S.panel === 'kiosk') S.panel = null; } if (m.over && overSeen !== m.over.stats.time) { overSeen = m.over.stats.time; S.got = reward(m.over); } if (!m.over) overSeen = null; voice?.update(m.ps, S.my); refresh(); }
+    else if (m.t === 'me') { S.me = m; S.my = m.i; if (S.st) refresh(); }
+    else if (m.t === 'msg') { log(m); if (m.kind === 'chat') { R.say(m.i, m.text.length > 14 ? m.text.slice(0, 13) + '…' : m.text, 3.5); play('chat'); } else if (S.st?.phase === 'lobby') toast(m.text); }
+    else if (m.t === 'toast') toast(m.text); else if (m.t === 'kiosk') { S.panel = 'kiosk'; refresh(); play('buy'); }
+  },
+  bye(t) { if (voice?.stream) voice.toggle(); net = voice = null; S.voice = false; home(); toast(t); },
+  lost(b) { $('#net').hidden = !b; }, back() { buf = []; off = null; if (voice?.stream) voice.net.send({ t: 'voice', id: net.peer.id }); }, call(c) { voice ? voice.incoming(c) : c.close(); },
+};
+function refresh() {
+  const st = S.st; if (!st || S.my == null) return; const game = st.phase === 'play' || st.phase === 'vote'; $('#hud').hidden = !game;
+  if (st.phase === 'lobby') { S.panel === 'kiosk' && (S.panel = null); lobby(S.solo); scene.ch = -1; scene.boss = false; } else if (st.phase === 'vote') vote(); else if (st.phase === 'over') { S.panel = null; result(); } else { clearScreen(); scene.ch = st.chapter; scene.boss = st.room.kind === 'boss' && st.room.lock; }
+  if (game) minimap(); pend(); panel();
+}
+async function connect(N, wait) {
+  const nm = $('#name'); if (nm) data.name = nm.value.trim().slice(0, 10); data.name ||= '모험가' + Math.floor(Math.random() * 90 + 10); store(); busy(wait); net = N; voice = new Voice(N); const mine = N;
+  N.me.name = data.name; try { S.code = await N.open(); if (net !== mine) return N.close(); S.host = N.host; S.solo = !!N.me.solo; if (!N.me.solo) history.replaceState(null, '', location.pathname + keep() + 'r=' + S.code); }
+  catch (e) { if (net !== mine) return; net = voice = null; console.error(e); home(); toast(typeof e === 'string' ? e : '연결 중에 문제가 생겼어요. 다시 시도해 주세요.'); }
+}
+const keep = () => { const p = new URLSearchParams(location.search); p.delete('r'); const s = p.toString(); return '?' + (s ? s + '&' : ''); };
+const me = o => ({ pid: data.pid, name: data.name, unlocks: unlocked(), ...o });
+const T = {
+  host: () => connect(new Host(me(), on), '방을 만드는 중…'), solo: () => connect(new Host(me({ solo: 1 }), on), '던전 문을 여는 중…'),
+  join: () => { const c = ($('#code').value || urlCode).toUpperCase().trim(); if (c.length !== 5) return toast('방 코드 5자리를 입력해 주세요.'); connect(new Client(me(), on, c), `방 ${c}에 연결하는 중…`); },
+  cont: () => { const r = loadRun(); if (r) connect(new Host(me({ solo: JSON.parse(r.s).players.length < 2 ? 1 : 0 }), on, r), '저장된 판을 불러오는 중…'); },
+  cancel: quit, leave: () => { if (S.st?.phase === 'play' && !confirm(S.host && !S.solo ? '방장이 나가면 모두의 게임이 멈춰요. 이 구역의 시작 지점은 저장돼 있어요. 나갈까요?' : '게임에서 나갈까요?')) return; quit(); },
+  copy: async () => { const u = location.origin + location.pathname + keep() + 'r=' + S.code; try { if (isTouch && navigator.share) await navigator.share({ title: '덱 던전', text: '덱 던전 같이 하자!', url: u }); else { await navigator.clipboard.writeText(u); toast('초대 링크를 복사했어요.'); } } catch (e) { if (e.name !== 'AbortError') prompt('이 링크를 복사해서 친구에게 보내세요.', u); } },
+  help: () => { S.panel = 'help'; panel(); }, ready: () => net.send({ t: 'ready' }), start: () => { net.send({ t: 'start', mode: S.mode, diff: S.diff, asc: S.asc }); }, lobby: () => net.send({ t: 'lobby' }),
+};
+document.addEventListener('click', e => {
+  unlock(); const b = e.target.closest('button'); if (e.target.id === 'panel') { S.panel = null; return panel(); } if (!b) return; const d = b.dataset;
+  if (d.t) return T[d.t]?.(); if (d.x) { S.panel = null; panel(); return refresh(); } if (!net) return;
+  if (d.c) net.send({ t: 'class', c: d.c }); if (d.v) net.send({ t: 'vote', i: +d.v }); if (d.p && S.me?.pend && pendReady()) { net.send({ t: 'pend', i: +d.p, id: S.me.pend.id }); play('card'); }
+  if (d.b) net.send({ t: 'buy', a: d.b, i: +d.n || 0, k: d.n }); if (d.g) { const [to, n] = d.g.split(':').map(Number); net.send({ t: 'gift', to, n }); } if (d.m) net.send({ t: 'mod', i: +d.m });
+  if (d.em) { net.send({ t: 'emote', i: +d.em }); S.panel = null; panel(); } if (d.q) { net.send({ t: 'chat', text: d.q }); $('#chatbox').hidden = true; }
+});
+// HUD 버튼은 누르는 즉시 반응하게 pointerdown을 사용
+$('#hud').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; unlock(); const d = b.dataset; if (d.a) act(d.a); if (d.i) act('item', +d.i); if (d.h) act('card', +d.h); e.preventDefault(); });
+$('#hud').addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('input', e => { const v = e.target.value; if (e.target.id === 'vol') { data.vol = +v; vol(); store(); } if (e.target.id === 'mus') { data.mus = +v; vol(); store(); } });
+document.addEventListener('change', e => { if (e.target.id === 'mode') S.mode = e.target.value; if (e.target.id === 'diff') S.diff = e.target.value; if (e.target.id === 'asc') S.asc = +e.target.value; });
+$('#chatbox').addEventListener('submit', e => { e.preventDefault(); const i = $('#chatbox input'); if (i.value.trim() && net) net.send({ t: 'chat', text: i.value }); i.value = ''; i.blur(); $('#chatbox').hidden = true; });
+document.addEventListener('keydown', e => { unlock(); if (e.target.id === 'code' && e.key === 'Enter') T.join(); if (e.target.id === 'name' && e.key === 'Enter') (urlCode ? T.join : T.host)(); });
+addEventListener('beforeunload', e => { if (S.host && !S.solo && playing()) e.preventDefault(); });
+
+// ---------- 조준과 행동 ----------
+function aimPoint() {
+  const p = pred || { x: PW / 2, y: PH / 2 }; if (!inp.touch) return R.toWorld(inp.sx, inp.sy); const es = shown?.e || []; let b = null, bd = 1e9;
+  if (inp.aiming) { const a = Math.atan2(inp.ay, inp.ax); for (const e of es) { let d = Math.abs(Math.atan2(e[3] - p.y, e[2] - p.x) - a); if (d > Math.PI) d = 2 * Math.PI - d; const r = Math.hypot(e[2] - p.x, e[3] - p.y); if (d < .42 && r < 230 && d * 200 + r < bd) { bd = d * 200 + r; b = e; } } return b ? [b[2], b[3]] : [p.x + Math.cos(a) * 120, p.y + Math.sin(a) * 120]; }
+  for (const e of es) { const r = Math.hypot(e[2] - p.x, e[3] - p.y); if (r < bd && r < 260) { bd = r; b = e; } } if (b) return [b[2], b[3]]; const l = Math.hypot(inp.mx, inp.my); if (l > .1) aimPoint.last = [inp.mx / l, inp.my / l]; const q = aimPoint.last || [1, 0]; return [p.x + q[0] * 90, p.y + q[1] * 90];
+}
+const send = m => { const [ax, ay] = aimPoint(); net.send({ ...m, ax: Math.round(ax), ay: Math.round(ay) }); };
+function act(a, i) {
+  if (a === 'esc') { if (!$('#chatbox').hidden) { $('#chatbox').hidden = true; document.activeElement.blur(); } else if (S.panel) S.panel = null; else if (playing()) S.panel = 'set'; panel(); refresh(); return; }
+  if (!net || !S.st) return;
+  if (a === 'card') { if (!$('#pend').hidden) { const q = S.me.pend; if (q.opts[i] && pendReady()) { net.send({ t: 'pend', i, id: q.id }); play('card'); } return; } const c = S.me.deck[S.me.hand[i]], my = shown?.p.find(p => p[0] === S.my); if (!c || !my) return; if (lastC[c.id] > 0 || my[8] / 10 < CARDS[c.id].cost) { play('no'); return; } send({ t: 'card', i }); play('card'); }
+  if (a === 'dodge') send({ t: 'dodge', mx: inp.mx, my: inp.my }); if (a === 'item') send({ t: 'item', i }); if (a === 'ping') send({ t: 'ping' }); if (a === 'use') net.send({ t: 'use' });
+  if (['bag', 'emote', 'set'].includes(a)) { S.panel = S.panel === a ? null : a; panel(); refresh(); } if (a === 'chat') { const c = $('#chatbox'); c.hidden = !c.hidden; if (!c.hidden) c.querySelector('input').focus({ preventScroll: true }); }
+  if (a === 'voice') { if (S.solo) return toast('혼자 할 때는 음성을 쓸 수 없어요.'); voice.toggle().then(b => { S.voice = b; $('[data-a=voice]').classList.toggle('on', b); toast(b ? '음성을 켰어요. 음성을 켠 친구와 대화할 수 있어요.' : '음성을 껐어요.'); }).catch(() => toast('마이크를 쓸 수 없어요. 브라우저의 마이크 권한을 확인해 주세요.')); }
+}
+// ---------- 보간: 두 화면 상태 사이를 부드럽게 ----------
+const L = (a, b, k) => a + (b - a) * k;
+function view(now) {
+  if (!buf.length) return null; const t = now - off - (S.host ? 40 : 115); let i = buf.length - 1; while (i > 0 && buf[i].n > t) i--; const a = buf[i], b = buf[i + 1] || a, k = b === a ? 0 : clamp((t - a.n) / (b.n - a.n), 0, 1), far = (x, y, u, v) => Math.abs(x - u) + Math.abs(y - v) > 70;
+  const mix = (A, B, ix, iy) => { const m = new Map(A.map(o => [o[0], o])); return B.map(o => { const q = m.get(o[0]); if (!q || far(q[ix], q[iy], o[ix], o[iy])) return o; const r = o.slice(); r[ix] = L(q[ix], o[ix], k); r[iy] = L(q[iy], o[iy], k); return r; }); };
+  const v = { ...b, p: mix(a.p, b.p, 1, 2), e: mix(a.e, b.e, 2, 3), m: mix(a.m, b.m, 2, 3), z: b.z }; const old = new Map(); for (let j = 0; j < a.b.length; j += 5) old.set(a.b[j], j); v.b = []; for (let j = 0; j < b.b.length; j += 5) { const o = old.get(b.b[j]); let x = b.b[j + 2], y = b.b[j + 3]; if (o != null) { x = L(a.b[o + 2], x, k); y = L(a.b[o + 3], y, k); } v.b.push([b.b[j], b.b[j + 1], x, y, b.b[j + 4] / 10]); }
+  if (a.pl && b.pl) v.pl = [L(a.pl[0], b.pl[0], k), b.pl[1], b.pl[2], b.pl[3]]; const P = new Map(a.p.map(p => [p[0], p])); v.p.forEach(p => { const q = P.get(p[0]), r = b.p.find(r => r[0] === p[0]); p.mv = q && r && Math.abs(q[1] - r[1]) + Math.abs(q[2] - r[2]) > .4; }); return v;
+}
+let last = performance.now(), sent = 0;
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; const st = S.st;
+  if (!st || !['play', 'vote', 'over'].includes(st.phase) || !st.rooms.length) { return; }
+  const v = view(now); if (!v) return; const my = v.p.find(p => p[0] === S.my), srv = buf[buf.length - 1].p.find(p => p[0] === S.my), locked = $('#chatbox').hidden ? 0 : 1;
+  const mx = locked ? 0 : inp.mx, my_ = locked ? 0 : inp.my, busyUi = !$('#pend').hidden || (S.panel && S.panel !== 'emote');
+  if (my && srv) { // 내 캐릭터는 기다리지 않고 먼저 움직인 뒤 방장의 위치에 맞춥니다
+    pred ||= { x: srv[1], y: srv[2], vx: 0, vy: 0 }; const dead = srv[7] & 1;
+    if (srv[11] || srv[7] & 4) { const f = 1 - Math.exp(-22 * dt); pred.x += (srv[1] - pred.x) * f; pred.y += (srv[2] - pred.y) * f; pred.vx = pred.vy = 0; }
+    else { if (dead) { const l = Math.max(1, Math.hypot(mx, my_)); pred.x = clamp(pred.x + mx / l * 95 * dt, 8, PW - 8); pred.y = clamp(pred.y + my_ / l * 95 * dt, 8, PH - 8); } else if (st.phase === 'play') stepPlayer(st.room, pred, mx, my_, srv[10], dt, S.me?.noslip); const ex = srv[1] - pred.x, ey = srv[2] - pred.y, d = Math.hypot(ex, ey), f = d > 60 ? 1 : 1 - Math.exp(-(mx || my_ ? (S.host ? 6 : 2) : 9) * dt); pred.x += ex * f; pred.y += ey * f; }
+    my[1] = pred.x; my[2] = pred.y; my.mv = mx || my_ || my.mv; const [ax, ay] = aimPoint(); if (!busyUi) my[3] = Math.atan2(ay - my[2], ax - my[1]);
+    let q = null, bd = 34; for (const r of v.r) if (r[1] !== 'plate') { const d = Math.hypot(r[2] - my[1], r[3] - my[2]); if (d < bd) { bd = d; q = r; } } near = q && (!dead || q[1] === 'kiosk') && !st.room.lock ? `${inp.touch ? '사용 버튼' : 'E'}: ${q[5]}` : ''; if (S.panel === 'kiosk') { const k = v.r.find(r => r[1] === 'kiosk'); if (!k || Math.hypot(k[2] - my[1], k[3] - my[2]) > 58) { S.panel = null; panel(); pend(); } }
+  }
+  shown = v; R.draw(v, st, S.my, dt, now / 1000); hud(v, near);
+  if (net && now - sent > (S.host ? 30 : 45)) { sent = now; const [ax, ay] = aimPoint(); net.send({ t: 'in', mx: +mx.toFixed(2), my: +my_.toFixed(2), fire: inp.fire && !busyUi && !locked, ax: Math.round(ax), ay: Math.round(ay) }); }
+}
+R.init($('#cv')); setup($('#cv'), act, playing); initQuick(); home(); requestAnimationFrame(frame);
+if (args.has('debug')) window.dd = { S, get net() { return net; }, get shown() { return shown; }, get pred() { return pred; }, inp, R };
