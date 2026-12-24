@@ -3,6 +3,8 @@ import { CARDS, MODS, GEAR, ARTS, CHAPTERS, ENEMIES, ROOMS, ELEM, RAR, SETS, gea
 import { S, $, ic, beast, faces, GI } from './ui.js';
 import { ci, MI, AI_, RI } from './sprites.js';
 import { play } from './audio.js';
+import { cardH, uiz } from './ui.js';
+import { at, burst } from './uifx.js';
 
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const put = (el, h, cls, ms) => { clearTimeout(el._t); el.innerHTML = h; el.className = ''; void el.offsetWidth; el.className = cls; el._t = setTimeout(() => { el.className = ''; el.innerHTML = ''; }, ms); faces(performance.now() / 1000); };
@@ -30,13 +32,14 @@ export function gains(m, st) {
   for (const k of ['w', 'a', 't']) if (cur.gear[k] && cur.gear[k] !== prev.gear[k]) { const g = GEAR[cur.gear[k]], c = RAR[g.rar][1]; add('gear', ic(k === 'w' ? GI.w[m.cls] : GI[k], c, 48), c, RAR[g.rar][0] + ' 장비', gearName(cur.gear[k], m.cls)); }
   const M = tally(prev.mods); for (const k of cur.mods) { const n = M.get(k) || 0; if (n) M.set(k, n - 1); else add('gear', ic(MI[k] || 'cog', '#ff9ad0', 48), '#ff9ad0', '개조 카드', MODS[k].name); }
   const D = tally(prev.deck), gone = () => [...D].filter(([, n]) => n > 0).map(([k]) => k), fresh = []; for (const k of cur.deck) { const n = D.get(k) || 0; if (n) D.set(k, n - 1); else fresh.push(k); } const old = gone();
+  if (S.fgT && performance.now() - S.fgT.t < 4000 && fresh.length) { const [id, lv] = fresh[0].split('/'); forged(id, +lv, S.fgT.from); S.fgT = null; fresh.length = 0; }
   for (const k of fresh) { const [id, lv] = k.split('/'), c = CARDS[id], col = c.curse ? '#a05ad0' : ELEM[c.elem][1], up = old.some(o => o.split('/')[0] === id && +o.split('/')[1] < +lv); add('deck', ic(ci(id), col, 48), col, c.curse ? '저주 카드' : c.from && !up ? '융합 카드' : c.ult ? '궁극 카드' : up ? '카드 강화' : '새 카드', c.name + (+lv ? ' +' + lv : '')); }
   prev = cur; if (queue.length > 8) queue.splice(0, queue.length - 8); pump();
 }
 let timer = 0;
 function pump() {
   if (timer || !queue.length) return; const g = queue.shift(), L = $('#loot'), e = document.createElement('div'); e.style.setProperty('--e', g.c); if (g.big) e.className = 'big'; e.innerHTML = `<span>${g.i}</span><div><small>${g.kind}</small><b></b></div>`; e.querySelector('b').textContent = g.name; L.append(e); play(g.big ? 'win' : 'pick'); while (L.children.length > 4) L.firstChild.remove();
-  setTimeout(() => { const b = $('[data-a=bag]'), r = e.getBoundingClientRect(), q = b.getBoundingClientRect(), end = () => { e.remove(); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }; if (!e.isConnected) return; if (calm || !q.width || !r.width) return end(); e.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(1.06)', opacity: 1, offset: .2 }, { transform: `translate(${q.left + q.width / 2 - r.left - r.width / 2}px,${q.top + q.height / 2 - r.top - r.height / 2}px) scale(.12)`, opacity: .3 }], { duration: 420, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' }).onfinish = end; }, 2100);
+  setTimeout(() => { const b = $('[data-a=bag]'), r = e.getBoundingClientRect(), q = b.getBoundingClientRect(), end = () => { e.remove(); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }; if (!e.isConnected) return; if (calm || !q.width || !r.width) return end(); e.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(1.06)', opacity: 1, offset: .2 }, { transform: `translate(${(q.left + q.width / 2 - r.left - r.width / 2) / uiz()}px,${(q.top + q.height / 2 - r.top - r.height / 2) / uiz()}px) scale(.12)`, opacity: .3 }], { duration: 420, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' }).onfinish = end; }, 2100);
   timer = setTimeout(() => { timer = 0; pump(); }, 260);
 }
 // ---------- 연속 처치 (파티가 함께 이어감) ----------
@@ -46,3 +49,13 @@ export function tick(dt, hold) { if (left <= 0) return; if (!hold) left -= dt; c
 // 카드를 쓰면 손에서 위로 날아오름
 export function cast(slot) { const c = slot?.firstElementChild; if (calm || !c) return; const r = c.getBoundingClientRect(), g = c.cloneNode(true); g.removeAttribute('data-h'); g.className = 'card flyc'; Object.assign(g.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); document.body.append(g); g.animate([{ transform: 'none', opacity: 1, filter: 'brightness(1)' }, { transform: 'translateY(-46px) scale(1.08)', opacity: 1, filter: 'brightness(1.9)', offset: .35 }, { transform: 'translateY(-120px) scale(.55)', opacity: 0, filter: 'brightness(2.4)' }], { duration: 380, easing: 'ease-out' }).onfinish = () => g.remove(); }
 export function reset() { prev = null; queue.length = 0; combo = left = 0; S.fresh = {}; $('#loot').innerHTML = ''; $('#combo').className = ''; $('#cine').className = ''; $('#cine').innerHTML = ''; }
+// ---------- 큰 순간: 대장간에서 카드가 완성될 때, 뽑기 캡슐이 열릴 때 ----------
+export function forged(id, lv, from) {
+  if (calm) return; const fz = from?.length > 1, col = CARDS[id].curse ? '#a05ad0' : ELEM[CARDS[id].elem][1], el = $('#reveal'); play('forge');
+  put(el, `<div class="fg ${fz ? 'two' : 'one'}" style="--e:${col}"><div class="rays"></div>${(from || []).map((c, i) => `<div class="src s${i}">${cardH(c.id, c.lv, 'tabindex="-1"')}</div>`).join('')}<div class="ham">${ic('axe', '#ffb45c', 96)}</div><div class="fin">${cardH(id, lv, 'tabindex="-1"', '', 1)}</div><h2>${fz ? '융합 성공!' : '강화 성공!'}</h2></div>`, 'on', 2700);
+  setTimeout(() => { burst(innerWidth / 2, innerHeight * .46, col, 60, 620); play('win'); }, fz ? 900 : 700);
+}
+export function gacha(text) {
+  const bad = /꽝|다음 기회|저주/.test(text), jack = /잭팟|대박/.test(text), el = $('#reveal'); if (calm) return; const c = bad ? '#8a86a0' : jack ? '#ffd35c' : '#ff7ab0';
+  put(el, `<div class="cap2 ${bad ? 'bad' : ''}" style="--e:${c}"><div class="rays"></div><div class="ball"><i></i><i></i></div><h2></h2></div>`, 'on', 2700); el.querySelector('h2').textContent = text; [0, 180, 360, 540].forEach(d => setTimeout(() => play('tick'), d)); setTimeout(() => { burst(innerWidth / 2, innerHeight * .46, c, jack ? 110 : bad ? 14 : 44, jack ? 760 : 460); play(jack ? 'jackpot' : bad ? 'no' : 'win'); }, 860);
+}

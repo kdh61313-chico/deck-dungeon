@@ -36,6 +36,8 @@
 | 모험 수첩 (내 정보, 덱, 장비, 아티팩트, 탐험, 파티) | Tab, 1~6으로 탭 이동 | 카드 모양 버튼 |
 | 채팅 / 이모티콘 / 핑 | Enter / T / G | 위쪽 버튼 |
 
+PC 키는 **설정 → 조작**에서 바꿀 수 있습니다. 게임패드도 쓸 수 있고, 단추 배치는 **조작법 → 게임패드**에 있습니다. 혼자 할 때 메뉴나 수첩을 열면 게임이 멈춥니다.
+
 ## 연결이 안 될 때
 
 플레이어끼리 직접 연결(WebRTC)하는 방식이라 회사, 학교 와이파이나 일부 통신망에서는 막힐 수 있습니다. 모바일 데이터 등 다른 네트워크로 바꿔 보세요. 직접 연결되는 특성상 같은 방 사람의 기기끼리는 서로의 IP 주소가 오가므로, 아는 사람과만 플레이하세요.
@@ -62,6 +64,8 @@ npm test
 | `js/net.js` | 온라인 연결, 재접속, 음성 |
 | `js/model.js`, `cast.js`, `cast2.js`, `hero.js`, `rig.js`, `anim.js` | 입체 모델을 픽셀로 굽는 렌더러, 캐릭터와 적, 동작 |
 | `js/frames.js`, `baker.js` | 동작 장면을 워커에서 미리 굽고 보관 |
+| `js/keyart.js`, `story.js` | 타이틀 풍경, 이야기와 엔딩 |
+| `js/skin.js`, `uifx.js`, `tut.js`, `pad.js`, `music.js` | 픽셀 테두리, 메뉴 효과, 첫 판 훈련, 게임패드, 배경음악 |
 | `js/render.js`, `room.js`, `sprites.js`, `color.js`, `ui.js`, `bag.js`(모험 수첩), `cine.js`(화면 연출), `input.js`, `audio.js`, `main.js` | 화면, 조작, 소리 |
 
 사용한 라이브러리와 글꼴: [PeerJS](https://peerjs.com) (MIT), [Galmuri](https://galmuri.quiple.dev) (SIL OFL 1.1), [Pretendard](https://github.com/orioncactus/pretendard) (SIL OFL 1.1), [Black Han Sans](https://github.com/zesstype/Black-Han-Sans) (SIL OFL 1.1). 라이선스 전문은 `lib/`에 있습니다.

@@ -14,7 +14,7 @@ const BUL = { arrow: '#ffe9b8', bigarrow: '#fff', orb: '#b98cff', light: '#fff0a
 const BOSS = Object.fromEntries(Object.keys(ENEMIES).filter(k => ENEMIES[k].boss).map(k => [k, 1]));
 let cv, x, ox, bc, bx, mc, sc, V = {}, late = [], PL = [], lm, lx, parts = [], nums = [], fxs = [], bubbles = {}, pings = [], fa = new Map(), pa = {}, hurtT = 0, whiteT = 0, wipeT = 0, stop = 0, seed = 1, ghosts = []; export let banner = null;
 export function init(c) { cv = c; ox = x = c.getContext('2d'); bc = document.createElement('canvas'); bx = bc.getContext('2d'); mc = document.createElement('canvas'); sc = document.createElement('canvas'); lm = document.createElement('canvas'); lx = lm.getContext('2d'); addEventListener('resize', size); size(); }
-export function size() { const d = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight; cv.width = w * d; cv.height = h * d; cam.d = d; cam.z0 = cam.z = h > w ? w / 250 : Math.max(w / 450, h / 255); cam.bar = document.body.classList.contains('touch') ? 100 : 184; fit(); }
+export function size() { const d = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight; cv.width = w * d; cv.height = h * d; cam.d = d; cam.z0 = cam.z = h > w ? w / 250 : Math.max(w / 450, h / 255); cam.bar = document.body.classList.contains('touch') ? 100 : 184; cam.bar *= opt.ui; fit(); }
 function fit() { cam.w = innerWidth / cam.z; cam.h = innerHeight / cam.z; const a = Math.ceil(cam.w / 3) + 2, b = Math.ceil(cam.h / 3) + 2; if (lm.width !== a || lm.height !== b) { lm.width = a; lm.height = b; } }
 // 문이 열리면 화면을 넓혀서 세 갈래를 한눈에 보여 줌
 function zoom(wide, dt) { const to = wide ? Math.max(cam.z0 * .72, Math.min(cam.z0, innerWidth / (PW + 8), (innerHeight - cam.bar) / (PH + 8))) : cam.z0; if (cam.z === to) return; cam.z += (to - cam.z) * Math.min(1, dt * 7); if (low || Math.abs(cam.z - to) < .012) cam.z = to; fit(); }
@@ -41,7 +41,7 @@ export function say(i, t, d = 2.2) { bubbles[i] = { t, d, m: d }; }
 export const clearFx = () => { parts = []; nums = []; fxs = []; ghosts = []; fa.clear(); seed++; wipeT = .5; };
 const P = i => pa[i] ||= { w: 0, atk: 0, am: .3, dir: 1, cast: 0, hurt: 0, x: 0, y: 0, roll: 0, wa: 0, uw: 0, yaw: null, yv: 0, gd: 0, rl: 1, land: 0, win: 0, n: 0, md: null };
 const dang = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), STEP = TAU / (STRIDE * 4.7);
-export const opt = { shake: 1, q: 'auto', num: 1, side: 0, ev: null };
+export const opt = { shake: 1, q: 'auto', num: 1, side: 0, ev: null, ui: 1 };
 export const shake = n => { n *= opt.shake; cam.shake = Math.min(8, Math.max(cam.shake, n)); };
 export function fx(list, ctx) {
   for (const f of list) {

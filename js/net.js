@@ -56,7 +56,7 @@ export class Host {
   }
   tick() {
     const g = this.g, now = performance.now(); let dt = Math.min(.25, (now - this.last) / 1000); this.last = now;
-    try { while (dt > 0) { g.tick(Math.min(dt, 1 / 30)); dt -= 1 / 30; } } catch (e) { console.error('sim', e); }
+    try { while (dt > 0 && !g.paused) { g.tick(Math.min(dt, 1 / 30)); dt -= 1 / 30; } } catch (e) { console.error('sim', e); }
     if (g.autosave && g.autosave !== this.saved) { this.saved = g.autosave; saveRun(g.autosave, this.code); } if (g.over && this.saved) { this.saved = null; g.autosave = null; clearRun(); }
     for (const L of [...this.links.values()]) if (now - L.seen > 7000) this.drop(L);
     for (const m of g.out) { const { _to, ...r } = m, s = JSON.stringify(r); if (!_to || _to === this.me.pid) this.on.msg(r); for (const L of this.links.values()) if (!_to || _to === L.pid) this.rel(L, s); } g.out = [];

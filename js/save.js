@@ -3,7 +3,7 @@ const KEY = 'deck-dungeon';
 const rand = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(b => (b % 36).toString(36)).join(''); };
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 export const BLANK = { name: '', xp: 0, lv: 0, wins: 0, asc: 0, best: 0, star: 0, runs: 0, gem: 0, bld: {}, mast: {}, dk: {}, hat: '', skin: '', title: '', back: '', own: [], eggs: [], pets: {}, pet: '', ach: {}, sum: {}, hid: {}, daily: { d: '', best: 0, got: '', n: 0 }, week: { w: '', p: {}, got: [] }, hi: 0, seen: 0 };
-const SET = { vol: .5, mus: .35, shk: 1, q: 'auto', num: 1 }, old = read(KEY) || {};
+const SET = { vol: .5, mus: .35, shk: 1, q: 'auto', num: 1, ui: 1, keys: {}, tut: 0, intro: 0, tip: {}, end: {} }, old = read(KEY) || {};
 export const data = { pid: rand(16), ...structuredClone(BLANK), ...SET, ...old };
 if (!old.bld && (old.xp || old.lv || old.wins)) { data.gem = Math.min(120, 20 + old.lv * 4 + old.wins * 10); data.moved = 1; } // 베타에서 하던 사람에게 룬석을 조금 줌
 export const store = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { } };
