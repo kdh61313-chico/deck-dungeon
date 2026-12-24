@@ -29,7 +29,7 @@ export class AI {
       const d2 = dt * slow, t = this.target(e); if (!t) continue;
       if (e.boss) { this.tickBoss(e, d2, t); if (e.hp <= 0) continue; } else this.act(e, d2, t);
       if (st.root > 0) { e.vx = e.vy = 0; }
-      const sp = (this.asc >= 7 ? 1.1 : 1) * (this.cu('haste') ? 1.15 : 1) * (this.mu('giant') && !e.boss ? .75 : 1) * (this.mu('quick') ? 1.25 : 1); if (e.fly || ENEMIES[e.k].ai === 'fly') { e.x = clamp(e.x + e.vx * d2 * sp, 20, PW - 20); e.y = clamp(e.y + e.vy * d2 * sp, 20, PH - 20); } else if (e.vx || e.vy) e.bump = moveIn(room, e, e.vx * d2 * sp, e.vy * d2 * sp, Math.min(e.r, 7));
+      const sp = (this.asc >= 7 ? 1.1 : 1) * (this.cu('haste') ? 1.15 : 1) * (this.mu('giant') && !e.boss ? .75 : 1) * (this.mu('quick') ? 1.25 : 1) * (e.af?.includes('swift') ? 1.4 : 1); if (e.fly || ENEMIES[e.k].ai === 'fly') { e.x = clamp(e.x + e.vx * d2 * sp, 20, PW - 20); e.y = clamp(e.y + e.vy * d2 * sp, 20, PH - 20); } else if (e.vx || e.vy) e.bump = moveIn(room, e, e.vx * d2 * sp, e.vy * d2 * sp, Math.min(e.r, 7));
       if (!e.boss) for (const q of this.enemies) if (q !== e && !q.boss) { const dx = e.x - q.x, dy = e.y - q.y, d = Math.hypot(dx, dy), m = (e.r + q.r) * .85; if (d < m && d > .01) moveIn(room, e, dx / d * (m - d) * .3, dy / d * (m - d) * .3, Math.min(e.r, 7)); }
       const ai = ENEMIES[e.k].ai; if (ai !== 'bomb' && ai !== 'slam') for (const p of this.live()) if (D(p, e) < e.r + 5) this.hurt(p, e.dmg * (e.s === 2 || e.boss ? 1 : .8), e);
     }
@@ -58,7 +58,7 @@ export class AI {
       case 'slam': this.chase(e, t, S); if (e.s === 1) { e.vx = e.vy = 0; e.wind = 1; if ((e.w -= dt) <= 0) e.s = 0; } else if (d < 34 && e.cd <= 0) { e.s = 1; e.w = .75; e.cd = 2; this.warn(e.x, e.y, 42, .7, e.dmg); } break;
       case 'priest': if (d < 110) { const a = ANG(t, e); e.vx = Math.cos(a) * S; e.vy = Math.sin(a) * S; this.edge(e); } else if (d > 170) this.chase(e, t, S); else e.vx = e.vy = 0; if (e.cd <= 0) { e.cd = 3.4; const q = this.enemies.filter(q => q !== e && !q.boss && q.hp < q.mhp && D(q, e) < 150)[0]; if (q) { q.hp = Math.min(q.mhp, q.hp + q.mhp * .2); q.shieldT = this.time + 2; this.f('link', e.x | 0, e.y | 0, q.x | 0, q.y | 0); } this.ring(e, c.n, c.bs, rnd(6)); } break;
     }
-    if (e.elite && (e.ec = (e.ec ?? 4) - dt) <= 0) { e.ec = 5; this.warn(t.x, t.y, 34, .9, e.dmg); this.ring(e, 10, 85, rnd(6)); }
+    if (e.af) this.tickAff(e, dt, t); if (e.elite && (e.ec = (e.ec ?? 4) - dt) <= 0) { e.ec = 5; this.warn(t.x, t.y, 34, .9, e.dmg); this.ring(e, 10, 85, rnd(6)); }
   }
   edge(e) { const c = tileAt(this.room().g, e.x + Math.sign(e.vx) * 10, e.y + Math.sign(e.vy) * 10); if (c === 'o' || c === 'l') e.vx = e.vy = 0; } // 구덩이, 용암 앞에서 멈춤
   // ---------- 보스: 제너레이터로 패턴을 이어 갑니다. yield 값만큼 기다립니다. ----------

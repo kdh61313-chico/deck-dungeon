@@ -7,7 +7,7 @@ const CALM = ['shop', 'forge', 'event', 'casino', 'rest', 'puzzle', 'mini'], WAR
 
 export class World {
   start(mode, diff, asc, o = {}) {
-    Object.assign(this, { mode, diff, asc: asc | 0, phase: 'play', chapter: 0, zone: 0, path: [], trail: [], curses: [], mut: (o.mut || []).filter(k => MUTS[k]), day: o.day || '', gem: 0, revives: 0, shards: [], over: null, won: false, endT: 0, stats: { rooms: 0, bosses: 0, time: 0, wave: 0 }, secretStep: 2 + ri(STEPS - 3), seenEv: [] }); this.pickBoss();
+    Object.assign(this, { mode, diff, asc: asc | 0, phase: 'play', chapter: 0, zone: 0, path: [], trail: [], curses: [], mut: (o.mut || []).filter(k => MUTS[k]), day: o.day || '', gem: 0, ug: 0, revives: 0, shards: [], over: null, won: false, endT: 0, stats: { rooms: 0, bosses: 0, time: 0, wave: 0 }, secretStep: 2 + ri(STEPS - 3), seenEv: [] }); this.pickBoss();
     if (this.mu('curse')) { this.addCurse(); this.addCurse(); }
     for (const p of this.players) {
       p.ready = false; this.initP(p); p.gold = 40; p.cnt = {};
@@ -69,7 +69,7 @@ export class World {
     if (t === 'casino') { prop('slot', CX - 100, CY - 26, { lb: '슬롯머신 25G' }); prop('dice', CX, CY + 6, { lb: '주사위 내기 30G' }); prop('race', CX + 104, CY + 44, { lb: '슬라임 경주 25G' }); for (let i = 0; i < 3; i++) prop('racer', CX + 60, 62 + i * 22, { st: i }); }
     if (t === 'event') { const pool = Object.keys(EVENTS).filter(k => (!EVENTS[k].lock || this.on().some(p => p.unlocks.includes('event:' + k))) && !this.seenEv.includes(k)); r.ev = pick(pool.length ? pool : Object.keys(EVENTS).filter(k => !EVENTS[k].lock)); this.seenEv.push(r.ev); prop('altar', CX, CY - 24, { lb: EVENTS[r.ev].name }); }
     if (t === 'mini') { r.lock = false; prop('flag', CX, CY - 24, { lb: '미니게임 시작' }); } if (t === 'puzzle') this.setupPuzzle(r); if (t === 'secret') { prop('shard', CX, CY - 10, { lb: '별의 조각' }); }
-    if (r.kind === 'fight' || r.kind === 'boss') this.beginFight(r); else if (r.done && t !== 'arena') this.openGates(r);
+    if (r.kind === 'fight') this.placeObjs(); if (r.kind === 'fight' || r.kind === 'boss') this.beginFight(r); else if (r.done && t !== 'arena') this.openGates(r);
     if (this.chapter === 2 && r.g.includes('o') && r.kind !== 'boss') { // 움직이는 발판
       const i = r.g.indexOf('o'), y = Math.floor(i / W); let a = i % W, b = a; while (r.g[y * W + b + 1] === 'o') b++;
       this.plat = { x: (a + 1) * T, y: y * T + 8, w: 34, h: 26, a: a * T + 6, b: Math.max(a * T + 40, b * T + 10), dx: 26 }; this.pickups.push({ id: this.id(), k: 'bag', x: (a + b + 1) / 2 * T, y: y * T + 8, still: 1 });
@@ -79,7 +79,7 @@ export class World {
   beginFight(r) {
     r.lock = true; r.active = true; this.wv = 0; this.hzT = 4; this.spawnT = .7; for (const p of this.live()) if (p.s.ward) this.shieldUp(p, p.s.ward);
     if (r.kind === 'boss') { this.waves = 1; this.f('boss', this.boss); } else this.waves = r.kind === 'arena' ? 2 : (r.type === 'elite' ? 2 : 3) + (this.chapter > 0 ? 1 : 0);
-    if (r.type === 'curse' && !r.cursed) { r.cursed = 1; this.addCurse(); }
+    if (r.kind === 'arena') { this.objs = []; this.placeObjs(); } this.pickChal(r); if (r.type === 'curse' && !r.cursed) { r.cursed = 1; this.addCurse(); }
   }
   spot(min = 95) {
     const g = this.room().g; let best = null;
@@ -92,6 +92,7 @@ export class World {
     if (r.kind === 'boss' || (r.kind === 'arena' && w % 5 === 0 && this.wv === 0)) { this.spawn(r.kind === 'boss' ? this.boss : pick(ch.bosses), CX, CY - 50, .1); return; }
     let pts = (6 + this.dep() * 1.4 + this.chapter * 1.6 + (r.kind === 'arena' ? Math.min(8, w * .5) : 0)) * (.62 + .38 * n) * (this.cu('swarm') ? 1.3 : 1) * (this.mu('giant') ? .7 : 1);
     if (this.wv === 0 && (r.type === 'elite' || this.mu('elites'))) { const k = pick(ch.foes.filter(k => ENEMIES[k].cost >= 2)), [x, y] = this.spot(110); this.spawn(k, x, y, .8, true); pts *= .6; }
+    if (r.type !== 'elite' && r.kind === 'fight' && this.wv === 1 && this.zone > 2 && Math.random() < .12) { const k = pick(ch.foes.filter(k => ENEMIES[k].cost >= 2)), [x, y] = this.spot(110); this.spawn(k, x, y, 1, 'raid'); pts *= .65; this.say(`${ENEMIES[k].name} 엘리트가 난입했어요!`); this.f('snd', 'roar'); }
     if (r.type === 'gold' && this.wv === 1) { const [x, y] = this.spot(80); this.spawn('mimic', x, y, .8); }
     const kinds = shuffle([...ch.foes]).slice(0, 3), cheap = ch.foes.filter(k => ENEMIES[k].cost <= 2); let cap = 26;
     while (pts > 0 && cap--) { const k = pick(kinds.filter(k => ENEMIES[k].cost <= pts + 1).concat(pts < 2 ? [pick(cheap)] : [])) || pick(cheap) || ch.foes[0]; pts -= ENEMIES[k].cost; const [x, y] = this.spot(); this.spawn(k, x, y, .8 + rnd(.5)); }
@@ -99,8 +100,8 @@ export class World {
   spawn(k, x, y, delay = 0, elite) {
     const d = ENEMIES[k], n = Math.max(1, this.on().length), w = this.stats.wave, G = this.mu('giant') && !d.boss;
     let hp = d.hp * DIFF[this.diff].hp * (this.asc >= 1 ? 1.12 : 1) * (1 + this.dep() * .1) * (1 + w * .06 + w ** 2 * .006) * (this.cu('tough') ? 1.2 : 1) * (G ? 1.7 : 1);
-    hp *= (d.boss ? this.mode === 'endless' ? [.92, 1.25, 1.45, 1.35] : [1.15, 1.8, 2.3, 2.3] : this.mode === 'endless' ? [1, 1.45, 1.95, 1.9] : [1.05, 1.6, 2.2, 2.2])[this.chapter] ?? 1; hp *= d.boss ? (n < 2 ? .75 : .45 + .55 * n) * (this.asc >= 6 ? 1.2 : 1) : (.75 + .25 * n); if (elite) hp *= 4.2;
-    const mk = () => { this.enemies.push({ id: this.id(), k, x, y, vx: 0, vy: 0, kx: 0, ky: 0, hp, mhp: hp, r: d.r + (elite ? 3 : 0) + (G ? 2 : 0), dmg: d.dmg * (elite ? 1.25 : 1) * (1 + w * .035), boss: d.boss, elite, cd: rnd(1.8, .8), st: {}, t: 0, s: 0 }); this.f('burst', x | 0, y | 0, '#ffffff', 8); };
+    hp *= (d.boss ? this.mode === 'endless' ? [.92, 1.25, 1.45, 1.35] : [1.15, 1.8, 2.3, 2.3] : this.mode === 'endless' ? [1, 1.45, 1.95, 1.9] : [1.05, 1.6, 2.2, 2.2])[this.chapter] ?? 1; hp *= d.boss ? (n < 2 ? .66 : .45 + .55 * n) * (this.asc >= 6 ? 1.2 : 1) : n < 2 ? .88 : .75 + .25 * n; const af = elite ? this.affixes() : null, duel = elite && this.room().duel; if (duel && af.length < 2) af.push(pick(['swift', 'storm', 'vamp', 'blaze'].filter(k => k !== af[0]))); if (elite) hp *= elite === 'raid' ? 2.6 : 4; elite = !!elite; if (af?.includes('split')) hp *= .8;
+    const mk = () => { this.enemies.push({ id: this.id(), k, x, y, vx: 0, vy: 0, kx: 0, ky: 0, hp, mhp: hp, r: d.r + (elite ? 3 : 0) + (G ? 2 : 0), dmg: d.dmg * (elite ? 1.25 : 1) * (1 + w * .035), boss: d.boss, elite, ...(af ? { af, duel } : {}), cd: rnd(1.8, .8), st: {}, t: 0, s: 0 }); this.f('burst', x | 0, y | 0, '#ffffff', 8); };
     if (delay) { this.pendSpawn = (this.pendSpawn || 0) + 1; this.f('spawn', x | 0, y | 0, Math.round(delay * 100)); this.after(delay, () => { this.pendSpawn--; mk(); }); } else mk();
   }
   tickWorld(dt) {
@@ -128,7 +129,7 @@ export class World {
   leaveBy(type, r) { if (type === 'home') { this.home = 1; return this.finish(!!this.won); } this.goRoom(type, type === 'secret' ? { exits: r.exits } : {}); }
   waiting() { return this.on().some(p => p.pend.length); }
   clearRoom(r) {
-    r.active = false; r.lock = false; r.done = true; this.stats.rooms++; this.bullets = []; this.strikes = this.strikes.filter(s => !s.foe); this.zones = this.zones.filter(z => !z.foe); this.pickups.forEach(u => { if (!u.still) u.pull = 1; });
+    this.endCh(); this.uc = null; r.active = false; r.lock = false; r.done = true; this.stats.rooms++; this.bullets = []; this.strikes = this.strikes.filter(s => !s.foe); this.zones = this.zones.filter(z => !z.foe); this.pickups.forEach(u => { if (!u.still) u.pull = 1; });
     const boss = r.kind === 'boss' || (r.kind === 'arena' && this.stats.wave % 5 === 0), t = r.type, g = boss ? 70 + this.chapter * 25 : (t === 'gold' ? 34 : 13) + this.chapter * 5; this.addGem(boss ? 10 : t === 'elite' ? 3 : t === 'curse' ? 4 : 1.5);
     for (const p of this.on()) {
       this.addGold(p, g + p.s.roomgold); if (p.s.roomheal) this.heal(p, p.s.roomheal); this.heal(p, p.mhp * .05); this.inc(p, 'rooms'); if (t === 'elite') this.inc(p, 'elite'); if (t === 'curse') this.inc(p, 'curse'); if (boss) { this.inc(p, 'boss'); this.inc(p, 'b_' + this.boss); }
@@ -181,6 +182,11 @@ export class World {
     if (op === 'up2') { if (p.gold < 40) toast('돈이 모자라요.'); else { p.gold -= 40; this.upRandom(p); this.upRandom(p); } }
     if (op === 'greedy') { perm(p, 'hp', .16); for (const q of this.live()) if (q !== p) q.hp = Math.max(1, q.hp - q.mhp * .2); if (this.live().length > 1) { this.say(`${p.name} 님이 물약을 혼자 다 마셨어요!`); this.inc(p, 'betray'); } } if (op === 'share') { for (const q of this.live()) perm(q, 'hp', .04); this.say(`${p.name} 님이 물약을 나눠 줬어요.`); }
     if (op === 'terms') { this.addCurse(); this.addGold(p, 80); } if (op === 'angry' && !r.active) { r.done = false; r.type = 'elite'; this.props = this.props.filter(q => q.k !== 'gate' && q.k !== 'altar'); this.say('점원: "고객님, 상담실로 모시겠습니다."'); this.beginFight(r); }
+    if (op === 'wire') { if (Math.random() < .5 + p.s.luck * .5) { toast('딸깍! 상자가 열렸어요.'); this.gainArt(p); } else { p.hp = Math.max(1, p.hp - p.mhp * .35); this.f('nova', CX, CY - 24, 60, 'fire'); this.f('snd', 'boom'); toast('펑! 다른 선이었어요.'); } }
+    if (op === 'ug40') { this.ug = Math.min(100, this.ug + 40); this.say(`${p.name} 님 덕분에 합동 필살기 게이지가 찼어요`); } if (op === 'fullug') { if (p.gold < 40) toast('돈이 모자라요.'); else { p.gold -= 40; this.ug = 100; this.say(`${p.name} 님이 합동 필살기 게이지를 가득 채웠어요!`); } }
+    if (op === 'capsule') { if (p.gold < 20) toast('돈이 모자라요.'); else { p.gold -= 20; const q = Math.random() - p.s.luck * .3; if (q < .25) this.gainArt(p); else if (q < .5) { p.gold += 70; toast('금색 캡슐! 70골드를 얻었어요.'); } else if (q < .8) this.upRandom(p); else toast('꽝! 할아버지가 눈을 피해요.'); } }
+    if (op === 'swap') { const L = p.deck.filter(c => c.id !== 'curse' && !CARDS[c.id].ult && !CARDS[c.id].from), a = pick(L), b = a && pick(this.poolCards(p).filter(k => k !== a.id)); if (b) { toast(`${CARDS[a.id].name} → ${CARDS[b].name} +${Math.min(2, a.lv + 1)}`); a.lv = Math.min(2, a.lv + 1); a.id = b; this.redeal(p); } }
+    if (op === 'duel' && !r.active) { r.done = false; r.type = 'elite'; r.duel = 1; this.props = this.props.filter(q => q.k !== 'gate' && q.k !== 'altar'); this.say('결투 상대가 나타났어요!'); this.beginFight(r); }
     if (op === 'blend') { const c = shuffle(p.deck.map((c, i) => i).filter(i => CARDS[p.deck[i].id] && canFuse(p.deck[i].id, 'x!'))), i = c[0], j = c.find(k => k !== i && p.deck[k].id !== p.deck[i]?.id); if (j == null || !this.fuse(p, i, j)) toast('믹서기가 고장 났어요.'); }
     if (op === 'nest') { this.addGem(4); if (Math.random() < .5) { p.hp = Math.max(1, p.hp - p.mhp * .25); toast('어미가 깨어나 쪼였어요!'); } else toast('들키지 않았어요.'); }
     if (op === 'dup') { const c = pick(p.deck.filter(c => c.id !== 'curse' && !CARDS[c.id].ult)); if (c) { p.deck.push({ ...c }); this.redeal(p); toast(`${CARDS[c.id].name} 카드가 한 장 더 생겼어요.`); } } if (op === 'shatter') { p.deck.push({ id: 'curse', lv: 0 }); this.redeal(p); this.gainArt(p); }

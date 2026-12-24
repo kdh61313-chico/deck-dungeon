@@ -17,12 +17,12 @@ export class Combat {
     this.f('slash', p.x | 0, p.y | 0, Math.round(p.aim * 100), Math.round(o.range), Math.round(o.arc * 100), o.elem || 'phys'); this.f('snd', 'slash');
     const inside = e => { const d = D(e, p); return d < o.range + (e.r || 6) && (d < 14 || dAng(ANG(p, e), p.aim) < o.arc / 2 + .15); };
     for (const e of [...this.enemies]) if (inside(e)) this.hit(e, o.dmg, { ...o, p, ang: ANG(p, e) });
-    this.friendly(p, inside, o.dmg, p.aim, o.kb); this.crack(p.x + Math.cos(p.aim) * o.range, p.y + Math.sin(p.aim) * o.range);
+    for (const q of [...this.objs]) if (q.k !== 'totem' && inside(q)) this.burstObj(q, p); this.friendly(p, inside, o.dmg, p.aim, o.kb); this.crack(p.x + Math.cos(p.aim) * o.range, p.y + Math.sin(p.aim) * o.range);
   }
   nova(p, o, x = p.x, y = p.y) {
     this.f('nova', x | 0, y | 0, Math.min(400, o.r), o.elem || 'phys'); this.f('snd', 'nova');
     for (const e of [...this.enemies]) if (Math.hypot(e.x - x, e.y - y) < o.r + e.r) this.hit(e, o.dmg, { ...o, p, ang: Math.atan2(e.y - y, e.x - x) });
-    if (o.r < 200 && !o.nf) this.friendly(p, q => Math.hypot(q.x - x, q.y - y) < o.r, o.dmg, null, o.kb || 60, x, y);
+    this.bump(x, y, o.r * .92, p); if (o.r < 200 && !o.nf) this.friendly(p, q => Math.hypot(q.x - x, q.y - y) < o.r, o.dmg, null, o.kb || 60, x, y);
     for (let a = 0; a < TAU; a += .3) this.crack(x + Math.cos(a) * o.r, y + Math.sin(a) * o.r);
   }
   // 아군 공격: 밀려나기만 하고, 어려움에서는 피해의 일부도 받습니다.
@@ -56,6 +56,7 @@ export class Combat {
     if (el === 'ice') e.st.ice = 4; if (el === 'fire') { e.st.burn = 3; e.burnP = p; } if (el === 'holy') e.st.mark = 5;
     if (o.freeze) { if (e.boss || e.elite) e.st.slow = o.freeze * 1.2; else e.st.freeze = o.freeze; } if (o.root) e.st[e.boss ? 'slow' : 'root'] = o.root; if (o.vuln) { e.st.vuln = o.vdur; e.vulnV = o.vuln; }
     if (o.kb && !e.boss) { const k = o.kb * (e.elite ? .35 : 1) * (e.k === 'golem' || e.k === 'statue' || e.k === 'turtle' ? .4 : 1) * (this.mu('bounce') ? 3 : 1); e.kx += Math.cos(o.ang || 0) * k; e.ky += Math.sin(o.ang || 0) * k; }
+    this.charge(Math.min(d, e.hp) / e.mhp * (e.boss ? 85 : e.elite ? 12 : 1.6) + (react && react !== '낙인' ? .9 : 0)); if (react && react !== '낙인') this.count('react');
     e.hp -= d; e.flash = 1; this.f('n', e.x + rnd(6, -6) | 0, e.y - e.r - 4 | 0, Math.max(1, Math.round(d)), crit ? 'c' : el); if (react) this.f('txt', e.x | 0, e.y - e.r - 16 | 0, react, el);
     if (p?.s) {
       p.tally.dmg += d; const ls = this.stat(p, 'ls') + (o.basic ? p.s.bls : 0) + (o.ls || 0); if (ls && p.hp > 0) p.hp = Math.min(p.mhp, p.hp + d * ls);
@@ -69,6 +70,7 @@ export class Combat {
     for (let k = 0; k < n; k++) this.pickups.push({ id: this.id(), k: 'coin', x: e.x, y: e.y, vx: rnd(60, -60), vy: rnd(60, -60) });
     if (Math.random() < (e.boss ? 1 : e.elite ? .8 : .055)) this.pickups.push({ id: this.id(), k: 'heart', x: e.x, y: e.y, vx: rnd(40, -40), vy: rnd(40, -40) });
     if (p?.s?.burst && o.basic) this.after(.01, () => this.nova(p, { r: 42, dmg: 18, elem: 'fire' }, e.x, e.y));
+    if (e.af?.includes('split')) for (const s of [-1, 1]) this.spawn(e.k, clamp(e.x + s * 12, 24, PW - 24), e.y, .35); if (e.duel) for (const q of this.on()) this.addGold(q, 60);
     if (e.k === 'slime') for (let k = 0; k < 2; k++) this.spawn('mini', clamp(e.x + (k ? 9 : -9), 24, PW - 24), e.y);
     if (e.boss) { for (const q of [...this.enemies]) this.kill(q, null, {}); this.bullets = this.bullets.filter(b => !b.foe); this.strikes = []; this.zones = this.zones.filter(z => !z.foe); this.f('snd', 'boom'); this.freeze = .3; }
   }
@@ -77,7 +79,7 @@ export class Combat {
     const di = p.hand[slot]; if (di == null || p.dead || this.phase !== 'play' || this.mg || p.dash || p.carry != null || p.held != null || p.fly) return; const c = p.deck[di], d = CARDS[c.id];
     if (p.cds[c.id] > 0 || p.mana < d.cost) return; p.mana -= d.cost; p.cds[c.id] = d.cd * UPCD[c.lv] * (1 - Math.min(.5, p.s.cdr));
     p.disc.push(di); this.drawTo(p, slot); p.priv = 1; this.f('cast', p.i, c.id);
-    d.fx.forEach(e => this.cast(p, d, c.lv, e)); this.inc(p, 'cards');
+    d.fx.forEach(e => this.cast(p, d, c.lv, e)); this.inc(p, 'cards'); this.count('cards');
     if (p.s.echo && !d.ult && Math.random() < p.s.echo) { this.f('txt', p.x | 0, p.y - 24 | 0, '메아리!', 'arc'); this.after(.3, () => d.fx.forEach(e => !p.dead && this.cast(p, d, c.lv, e))); }
     if (p.s.confetti) for (let i = 0; i < p.s.confetti; i++) this.shoot(p, rnd(6.28), { speed: 220, life: .5, dmg: 9 + this.chapter * 6, r: 4, spr: 'cardp', elem: pick(['fire', 'ice', 'bolt']) });
   }
@@ -117,6 +119,7 @@ export class Combat {
       if (b.homing) { const q = b.foe ? this.target(b) : this.near(b.x, b.y, 90, b.hits); if (q) { const s = Math.hypot(b.vx, b.vy), a = Math.atan2(b.vy, b.vx); let da = Math.atan2(q.y - b.y, q.x - b.x) - a; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU; const na = a + clamp(da, -(b.foe ? 1.1 : 5) * dt, (b.foe ? 1.1 : 5) * dt); b.vx = Math.cos(na) * s; b.vy = Math.sin(na) * s; } }
       b.x += b.vx * dt * k; b.y += b.vy * dt * k; b.t -= dt * k;
       const end = () => { if (b.boom) { this.f('nova', b.x | 0, b.y | 0, b.boom, b.elem); this.f('snd', 'boom'); for (const e of [...this.enemies]) if (!b.hits.has(e.id) && Math.hypot(e.x - b.x, e.y - b.y) < b.boom + e.r) this.hit(e, b.dmg, { p: b.p, elem: b.elem, kb: 60, ang: Math.atan2(e.y - b.y, e.x - b.x) }); } dead = true; };
+      if (!dead) { const o = this.objs.find(o => o.k !== 'totem' && Math.hypot(o.x - b.x, o.y - b.y) < b.r + o.r); if (o) { this.burstObj(o, b.foe ? null : b.p); if (!(b.pierce > 0)) end(); } }
       if (!dead && (b.t <= 0 || solid(room, b.x, b.y))) { if (!b.foe) this.crack(b.x + b.vx * dt, b.y + b.vy * dt); end(); }
       if (!dead && b.foe) { for (const p of this.live()) if (Math.hypot(p.x - b.x, p.y - b.y) < b.r + 5 && !(p.dash || p.inv > 0)) { this.hurt(p, b.dmg, b.src); if (b.slow) this.buff(p, 'spd', -.3, 1); dead = true; break; } }
       else if (!dead) {
@@ -139,7 +142,7 @@ export class Combat {
       if ((s.t -= dt) > 0) continue; const k = this.strikes.indexOf(s); if (k < 0) continue; this.strikes.splice(k, 1);
       if (s.line) { if (!s.dmg) continue; // 돌진 예고선은 피해 없음
         this.f('beam', s.x | 0, s.y | 0, Math.round(s.ang * 100), s.line, s.r); for (const p of this.live()) { const dx = p.x - s.x, dy = p.y - s.y, u = dx * Math.cos(s.ang) + dy * Math.sin(s.ang), v = Math.abs(-dx * Math.sin(s.ang) + dy * Math.cos(s.ang)); if (u > -6 && u < s.line && v < s.r + 4) this.hurt(p, s.dmg, null); } this.f('snd', 'zap'); continue; }
-      if (s.foe) { this.f('nova', s.x | 0, s.y | 0, s.r, s.elem || 'smash'); this.f('snd', 'boom'); for (const p of this.live()) if (Math.hypot(p.x - s.x, p.y - s.y) < s.r + 3) this.hurt(p, s.dmg, null); if (s.pool) this.zones.push({ id: this.id(), look: 'lava', x: s.x, y: s.y, r: s.r * .8, t: 5, dur: 5, tick: .5, acc: 0, dmg: s.dmg * .4, foe: 1 }); }
+      if (s.foe) { this.bump(s.x, s.y, s.r); this.f('nova', s.x | 0, s.y | 0, s.r, s.elem || 'smash'); this.f('snd', 'boom'); for (const p of this.live()) if (Math.hypot(p.x - s.x, p.y - s.y) < s.r + 3) this.hurt(p, s.dmg, null); if (s.pool) this.zones.push({ id: this.id(), look: 'lava', x: s.x, y: s.y, r: s.r * .8, t: 5, dur: 5, tick: .5, acc: 0, dmg: s.dmg * .4, foe: 1 }); }
       else this.nova(s.p, { r: s.r, dmg: s.dmg, elem: s.elem, kb: 70 }, s.x, s.y);
     }
     for (let i = this.traps.length - 1; i >= 0; i--) { const t = this.traps[i]; t.arm -= dt; t.t -= dt; if (t.arm <= 0 && this.enemies.some(e => D(e, t) < e.r + 10)) { this.traps.splice(i, 1); this.nova(t.p, { ...t.e, f: 0, kb: 0 }, t.x, t.y); } else if (t.t <= 0) this.traps.splice(i, 1); }

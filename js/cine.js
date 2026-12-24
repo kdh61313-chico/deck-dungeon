@@ -1,6 +1,6 @@
 // 화면 연출: 방 전환, 챕터 카드, 보스 등장, 획득 알림, 연속 처치
 import { CARDS, MODS, GEAR, ARTS, CHAPTERS, ENEMIES, ROOMS, ELEM, RAR, SETS, gearName } from './data.js';
-import { S, $, ic, beast, faces, GI } from './ui.js';
+import { S, $, ic, beast, faces, GI, face } from './ui.js';
 import { ci, MI, AI_, RI } from './sprites.js';
 import { play } from './audio.js';
 import { cardH, uiz } from './ui.js';
@@ -21,6 +21,13 @@ export function wipe(st) {
 export function boss(k) {
   if (calm) return; const n = ENEMIES[k]?.name; if (!n) return; put($('#cine'), `<div class="bi"><i class="lb"></i><i class="lb b"></i><div class="slash"></div><div class="mug">${beast(k, 288)}</div><section><em>보스 등장</em><h2>${n}</h2><p>${WHO[k] || ''}</p></section></div>`, 'on', 2700);
 }
+// 합동 필살기: 참가한 영웅의 얼굴이 비스듬한 띠로 차례로 들어옴
+const ULT = { w: ['대지 가르기', '#ff9a3c'], a: ['화살비', '#6fe08a'], m: ['삼원소 폭풍', '#a06aff'], h: ['여명의 축복', '#ffe07a'], t: ['그림자 난무', '#ff5a8a'], e: ['총공격', '#5ad0ff'] };
+export function ult(mask, all) {
+  play('stamp'); if (calm) return; const L = S.st.ps.filter(p => mask >> p.i & 1), n = L.length; if (!n) return;
+  put($('#cine'), `<div class="ulti n${n}">${L.map((p, i) => `<div class="us" style="--n:${i};--c:${ULT[p.cls][1]}"><i></i><span>${face(p.cls, p.path, 384, 1, p.look)}</span><b>${ULT[p.cls][0]}</b></div>`).join('')}<h2>${all ? '전원 합동 필살기!' : n > 1 ? '합동 필살기!' : '필살기!'}</h2></div>`, 'on', 1350);
+}
+export function chal() { const c = $('#chal'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
 // ---------- 획득 알림: 오른쪽에서 나타났다가 수첩 단추로 날아감 ----------
 let prev = null, since = 0; const queue = [];
 const tally = L => { const m = new Map(); for (const k of L) m.set(k, (m.get(k) || 0) + 1); return m; };

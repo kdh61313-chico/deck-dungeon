@@ -40,6 +40,7 @@ export const ACH = [
   A('fuse', '융합 연구원', '카드 20번 융합하기', 'fuse', 20, 25, '융합 박사'), A('set', '세트 장인', '아티팩트 세트 3개짜리를 5번 완성', 'set', 5, 25), A('cards', '손이 빠르다', '카드 2,000장 사용', 'cards', 2000, 20),
   A('rich', '던전 재벌', '한 판에서 500골드 들고 있기', 'maxgold', 500, 20, '재벌'), A('spent', '키오스크 VIP', '키오스크에서 5,000골드 쓰기', 'spent', 5000, 30, 'VIP'), A('jack', '잭팟!', '뽑기에서 잭팟 터뜨리기', 'jackpot', 1, 30, '행운아'), A('bet', '타고난 도박꾼', '내기에서 20번 따기', 'bet', 20, 20, '도박꾼'),
   A('rev', '생명의 은인', '친구를 10번 부활시키기', 'revive', 10, 25, '은인'), A('toss', '인간 투포환', '친구를 50번 던지기', 'toss', 50, 20, '투포환 선수'), A('betray', '믿을 사람 없다', '친구를 5번 배신하기', 'betray', 5, 20, '배신자'), A('mini', '미니게임 왕', '미니게임 10번 이기기', 'mini', 10, 20),
+  A('ult', '환상의 호흡', '합동 필살기 20번 쓰기', 'ult', 20, 25, '환상의 짝꿍'), A('chal', '도전 중독', '방 도전 과제 30번 성공', 'chal', 30, 30, '도전자'), A('keg', '불꽃놀이 장인', '폭발통으로 적 60마리 처치', 'keg', 60, 25, '폭발 전문가'),
   A('shard', '별 조각 탐험가', '숨은 별의 조각 9개 찾기', 'shard', 9, 30, '탐험가'), A('daily', '매일 던전 출근', '오늘의 던전 7일 도전', 'dailies', 7, 40, '개근상'), A('wave', '버티기의 달인', '무한 모드 15웨이브', 'wave', 15, 40, '버티는 자'), A('pets', '펫 대가족', '펫 5마리 모으기', 'pets', 5, 30, '펫 집사'),
 ];
 export function stat(k) {
@@ -54,7 +55,7 @@ const p2 = n => String(n).padStart(2, '0');
 export const today = (d = new Date()) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
 export function weekKey(d = new Date()) { const t = new Date(d.getFullYear(), d.getMonth(), d.getDate()); t.setDate(t.getDate() - (t.getDay() + 6) % 7); return today(t); } // 월요일에 바뀜
 export const daily = (day = today()) => ({ day, diff: DAILY_DIFF, mut: shuf('day' + day, Object.keys(MUTS)).slice(0, 2) });
-const Q = [['kills', '적 처치', 400, 25], ['boss', '보스 잡기', 4, 30], ['elite', '엘리트 방 깨기', 6, 25], ['curse', '저주의 방 깨기', 4, 30], ['fuse', '카드 융합', 6, 25], ['mini', '미니게임 승리', 4, 20], ['puzzle', '퍼즐 풀기', 4, 20], ['spent', '키오스크에서 골드 쓰기', 1200, 25], ['revive', '친구 부활시키기', 4, 25], ['toss', '친구 던지기', 20, 20], ['rooms', '방 깨기', 40, 25], ['bet', '내기에서 따기', 5, 25]];
+const Q = [['kills', '적 처치', 400, 25], ['boss', '보스 잡기', 4, 30], ['elite', '엘리트 방 깨기', 6, 25], ['curse', '저주의 방 깨기', 4, 30], ['fuse', '카드 융합', 6, 25], ['mini', '미니게임 승리', 4, 20], ['puzzle', '퍼즐 풀기', 4, 20], ['spent', '키오스크에서 골드 쓰기', 1200, 25], ['revive', '친구 부활시키기', 4, 25], ['toss', '친구 던지기', 20, 20], ['rooms', '방 깨기', 40, 25], ['ult', '합동 필살기 쓰기', 6, 25], ['chal', '방 도전 과제 성공', 10, 25], ['bet', '내기에서 따기', 5, 25]];
 export function quests() { const w = weekKey(); if (data.week.w !== w) data.week = { w, p: {}, got: [] }; return shuf('week' + w, Q).slice(0, bl('tavern') >= 3 ? 4 : 3).map(([k, name, n, gem]) => ({ k, name, n, gem: Math.round(gem * (bl('tavern') >= 2 ? 1.5 : 1)), v: Math.min(n, data.week.p[k] | 0), got: data.week.got.includes(k) })); }
 export function claim(k) { const q = quests().find(q => q.k === k); if (!q || q.got || q.v < q.n) return false; data.week.got.push(k); data.gem += q.gem; store(); return q.gem; }
 // ---------- 펫 ----------

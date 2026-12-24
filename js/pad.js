@@ -10,7 +10,7 @@ export function nav(dx, dy) {
   const a = c.getBoundingClientRect(); let b = null, bs = 1e9; for (const e of list(r)) { if (e === c) continue; const q = e.getBoundingClientRect(), gx = dx ? dx > 0 ? q.left - a.right : a.left - q.right : 0, gy = dy ? dy > 0 ? q.top - a.bottom : a.top - q.bottom : 0, cx = (q.left + q.right - a.left - a.right) / 2, cy = (q.top + q.bottom - a.top - a.bottom) / 2; if (dx && (cx * dx < 4 || gx < -Math.min(a.width, q.width) * .5) || dy && (cy * dy < 4 || gy < -Math.min(a.height, q.height) * .5)) continue; const off = dx ? Math.max(0, Math.max(q.top - a.bottom, a.top - q.bottom)) * 4 + Math.abs(cy) * .4 : Math.max(0, Math.max(q.left - a.right, a.left - q.right)) * 2.4 + Math.abs(cx) * .3, s = Math.max(0, dx ? gx : gy) + off; if (s < bs) { bs = s; b = e; } }
   if (b) { b.focus(); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } return true;
 }
-export const GLYPH = { c0: 'X', c1: 'Y', c2: 'B', c3: 'RB', dodge: 'A', use: 'LB', bag: 'VIEW', menu: 'MENU', i0: '↑', i1: '→', grab: '←', fire: 'RT' };
+export const GLYPH = { c0: 'X', c1: 'Y', c2: 'B', c3: 'RB', dodge: 'A', use: 'LB', bag: 'VIEW', menu: 'MENU', i0: '↑', i1: '→', grab: '←', fire: 'RT', ult: 'LT' };
 let was = [], rep = 0, ax = '', last = null; const dead = v => Math.abs(v) < .22 ? 0 : (v - Math.sign(v) * .22) / .78;
 export function rumble(s = .5, ms = 120) { if (!inp.pad || !last) return; try { last.vibrationActuator?.playEffect('dual-rumble', { duration: ms, strongMagnitude: s, weakMagnitude: s * .7 }); } catch { } }
 export function tick(now, { game, town, act, click, tab, back, any }) {
@@ -21,7 +21,7 @@ export function tick(now, { game, town, act, click, tab, back, any }) {
     if (Math.abs(ry) > .1) { const s = ui.querySelector('[data-scroll]') || ui; s.scrollTop += ry * 14; } if (hit(0)) { const e = document.activeElement; if (ui.contains(e)) click(e); } if (hit(1)) back(); if (hit(4)) tab(-1, 0); if (hit(5)) tab(1, 0); if (hit(6)) tab(-1, 1); if (hit(7)) tab(1, 1); if (hit(9)) back(); if (hit(8)) act('bag');
   } else if (game) {
     inp.mx = lx; inp.my = ly; inp.aiming = Math.hypot(rx, ry) > .3; if (inp.aiming) { inp.ax = rx; inp.ay = ry; } inp.fire = !!B[7];
-    if (hit(0)) act(town ? 'use' : 'dodge'); if (hit(6)) act('dodge'); if (hit(4)) act(town ? 'class-' : 'use'); if (hit(5) && town) act('class+'); if (town) { if (hit(3)) act('gate'); if (hit(2)) act('hero'); } else [2, 3, 1, 5].forEach((b, i) => hit(b) && act('card', i));
+    if (hit(0)) act(town ? 'use' : 'dodge'); if (hit(6)) act(town ? 'use' : 'ult'); if (hit(4)) act(town ? 'class-' : 'use'); if (hit(5) && town) act('class+'); if (town) { if (hit(3)) act('gate'); if (hit(2)) act('hero'); } else [2, 3, 1, 5].forEach((b, i) => hit(b) && act('card', i));
     if (hit(12)) act('item', 0); if (hit(15)) act('item', 1); if (hit(14)) act('grab'); if (hit(13) || hit(11)) act('ping'); if (hit(10)) act('emote'); if (hit(8)) act('bag'); if (hit(9)) act('esc');
   } was = B;
 }

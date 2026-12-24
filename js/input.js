@@ -1,6 +1,6 @@
 // 키보드, 마우스, 터치 입력을 한 가지 형태로 모읍니다.
 import { data } from './save.js';
-export const ACTS = [['up', '위로', 'KeyW'], ['down', '아래로', 'KeyS'], ['left', '왼쪽', 'KeyA'], ['right', '오른쪽', 'KeyD'], ['c0', '카드 1', 'Digit1'], ['c1', '카드 2', 'Digit2'], ['c2', '카드 3', 'Digit3'], ['c3', '카드 4', 'Digit4'], ['dodge', '회피', 'Space'], ['use', '사용', 'KeyE'], ['i0', '소모품 1', 'KeyQ'], ['i1', '소모품 2', 'KeyR'], ['grab', '들기, 던지기', 'KeyC'], ['bag', '모험 수첩', 'Tab'], ['ping', '위치 핑', 'KeyG'], ['emote', '이모티콘', 'KeyT'], ['voice', '음성', 'KeyV']];
+export const ACTS = [['up', '위로', 'KeyW'], ['down', '아래로', 'KeyS'], ['left', '왼쪽', 'KeyA'], ['right', '오른쪽', 'KeyD'], ['c0', '카드 1', 'Digit1'], ['c1', '카드 2', 'Digit2'], ['c2', '카드 3', 'Digit3'], ['c3', '카드 4', 'Digit4'], ['dodge', '회피', 'Space'], ['use', '사용', 'KeyE'], ['i0', '소모품 1', 'KeyQ'], ['i1', '소모품 2', 'KeyR'], ['grab', '들기, 던지기', 'KeyC'], ['ult', '합동 필살기', 'KeyX'], ['bag', '모험 수첩', 'Tab'], ['ping', '위치 핑', 'KeyG'], ['emote', '이모티콘', 'KeyT'], ['voice', '음성', 'KeyV']];
 export const codeOf = a => data.keys[a] || ACTS.find(q => q[0] === a)[2];
 export const keyName = a => { const c = codeOf(a); return ({ Space: '스페이스', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'Shift', ShiftRight: '오른 Shift', ControlLeft: 'Ctrl', AltLeft: 'Alt', Backquote: '`' })[c] || c.replace(/^(Key|Digit)/, '').replace('Numpad', '숫자패드 '); };
 const RESV = ['Escape', 'Enter', 'F5', 'F11', 'F12', 'MetaLeft', 'MetaRight'];

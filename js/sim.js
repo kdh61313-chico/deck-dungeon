@@ -4,15 +4,16 @@ import { T, PW, PH, CX, CY, tileAt, solid, moveIn, unstick, stepPlayer, rnd, ri,
 import { World } from './world.js';
 import { Combat } from './combat.js';
 import { AI } from './ai.js';
+import { Party } from './party.js';
 
 export class Game {
   constructor(o = {}) {
-    Object.assign(this, { code: o.code || '', mode: 'story', diff: 'normal', asc: 0, phase: 'lobby', chapter: 0, zone: 0, rtype: 'start', path: [], curses: [], mut: [], gem: 0, seenEv: [], rooms: [], cur: 0, revives: 0, shards: [], stats: { rooms: 0, bosses: 0, time: 0, wave: 0 }, over: null });
+    Object.assign(this, { code: o.code || '', mode: 'story', diff: 'normal', asc: 0, phase: 'lobby', ug: 0, chapter: 0, zone: 0, rtype: 'start', path: [], curses: [], mut: [], gem: 0, seenEv: [], rooms: [], cur: 0, revives: 0, shards: [], stats: { rooms: 0, bosses: 0, time: 0, wave: 0 }, over: null });
     this.players = []; this.time = 0; this.nid = 1; this.fx = []; this.out = []; this.clearEnts(); this.sv = 1; this.enterTown();
   }
   id() { return this.nid++; }
   dirty() { this.sv++; }
-  clearEnts() { Object.assign(this, { enemies: [], bullets: [], zones: [], strikes: [], traps: [], pickups: [], summons: [], timers: [], props: [], plat: null, mg: null, pz: null, dg: null, rc: null, pendSpawn: 0, spawnT: 0 }); }
+  clearEnts() { Object.assign(this, { enemies: [], bullets: [], zones: [], strikes: [], traps: [], pickups: [], summons: [], timers: [], props: [], plat: null, mg: null, pz: null, dg: null, rc: null, objs: [], uc: null, ch: null, pendSpawn: 0, spawnT: 0 }); }
   room() { return this.rooms[this.cur] || { g: '.'.repeat(680), lock: false, kind: 'start', doors: {} }; }
   P(pid) { return this.players.find(p => p.pid === pid); }
   live() { return this.players.filter(p => p.on && !p.dead); }
@@ -87,6 +88,7 @@ export class Game {
       case 'card': aim(); if (!this.freeze) this.useCard(p, m.i | 0); break;
       case 'dodge': aim(); if (!this.freeze) this.dodge(p, +m.mx || 0, +m.my || 0); break;
       case 'item': aim(); if (!this.freeze) this.useItem(p, m.i | 0); break;
+      case 'ult': this.callUlt(p); break;
       case 'use': this.interact(p); break;
       case 'pend': this.answer(p, m.i | 0, m.id); break;
       case 'forge': this.forge(p, m); break;
@@ -112,7 +114,7 @@ export class Game {
     if (this.freeze > 0) { this.freeze -= dt; return; } this.freeze = 0;
     this.stats.time += dt;
     for (let i = 0; i < this.timers.length; i++) { const t = this.timers[i]; if ((t.t -= dt) <= 0) { this.timers.splice(i--, 1); t.fn(); if (this.phase !== 'play') return; } }
-    this.tickWorld(dt); if (this.phase !== 'play' || this.freeze) return;
+    this.tickWorld(dt); this.tickParty(dt); if (this.phase !== 'play' || this.freeze) return;
     for (const p of this.players) if (p.on) this.tickP(p, dt);
     this.tickEnemies(dt); this.tickSummons(dt); this.tickBullets(dt); this.tickZones(dt); this.tickPickups(dt);
     this.checkOver();
@@ -194,7 +196,7 @@ export class Game {
     if (p.guard > 0 && !raw) { d *= .2; this.f('burst', p.x | 0, p.y | 0, '#ffffff', 4); this.f('snd', 'guard'); if (src && !src.boss && src.hp > 0) this.hit(src, 14 + this.chapter * 8, { p, elem: 'smash', kb: 150, ang: Math.atan2(src.y - p.y, src.x - p.x) }); }
     d *= 1 - Math.min(.75, p.s.dr + this.bf(p, 'dr'));
     if (p.shield > 0) { const a = Math.min(p.shield, d); p.shield -= a; d -= a; }
-    if (d > 0) { p.hp -= d; this.f('n', p.x | 0, p.y - 12 | 0, Math.max(1, Math.round(d)), 'p'); this.f('hurt', p.i); }
+    if (d > 0) { p.hp -= d; this.f('n', p.x | 0, p.y - 12 | 0, Math.max(1, Math.round(d)), 'p'); this.f('hurt', p.i); this.count('clean'); if (src?.af?.includes('vamp') && src.hp > 0) { src.hp = Math.min(src.mhp, src.hp + src.mhp * .05); this.f('link', p.x | 0, p.y | 0, src.x | 0, src.y | 0); } }
     if (!raw) p.inv = Math.max(p.inv, .4);
     const th = p.s.thorns + this.bf(p, 'thorns'); if (th && !raw) for (const e of [...this.enemies]) if (Math.hypot(e.x - p.x, e.y - p.y) < 60) this.hit(e, th, { p, elem: 'phys' });
     if (p.hp <= 0) {
@@ -213,7 +215,7 @@ export class Game {
 
   // ---------- 저장 / 전송 ----------
   save() {
-    const keys = ['mode', 'diff', 'asc', 'chapter', 'zone', 'rtype', 'path', 'trail', 'curses', 'mut', 'day', 'gem', 'boss', 'won', 'seenEv', 'revives', 'shards', 'stats', 'code', 'secretStep'], o = { v: 2 };
+    const keys = ['ug', 'mode', 'diff', 'asc', 'chapter', 'zone', 'rtype', 'path', 'trail', 'curses', 'mut', 'day', 'gem', 'boss', 'won', 'seenEv', 'revives', 'shards', 'stats', 'code', 'secretStep'], o = { v: 2 };
     keys.forEach(k => o[k] = this[k]);
     o.players = this.players.map(p => { const q = {}; for (const k of ['pid', 'i', 'name', 'cls', 'path', 'gold', 'deck', 'mods', 'gear', 'arts', 'cons', 'perm', 'pend', 'dead', 'hp', 'unlocks', 'tally', 'cnt', 'look', 'title', 'back', 'pet', 'petLv', 'hid', 'mast', 'dk', 'rec']) q[k] = p[k]; return q; });
     return JSON.stringify(o);
@@ -235,7 +237,7 @@ export class Game {
   snap() {
     const R = Math.round, s = { t: 's', n: R(this.time * 1000), p: [], e: [], b: [], z: [], u: [], m: [], r: [] };
     for (const p of this.players) if (p.on) s.p.push([p.i, R(p.x * 10) / 10, R(p.y * 10) / 10, R((p.aim || 0) * 100) / 100, Math.ceil(p.hp), p.mhp, R(p.shield || 0), (p.dead ? 1 : 0) | (p.guard > 0 ? 2 : 0) | (p.dash ? 4 : 0) | (this.bf(p, 'stealth') ? 8 : 0) | (p.inv > .5 ? 16 : 0) | (p.buffs?.length ? 32 : 0) | (p.mgOut ? 64 : 0) | (p.held != null ? 128 : 0) | (p.carry != null ? 256 : 0) | (p.fly ? 512 : 0), Math.floor(p.mana * 10), R(p.dcd * 10), R(this.spd(p)), p.kbx || p.kby || p.dash || p.fly || p.held != null ? 1 : 0, p.mgS || 0]);
-    for (const e of this.enemies) s.e.push([e.id, e.k, R(e.x), R(e.y), R(e.hp / e.mhp * 100), (e.st.ice > 0 ? 1 : 0) | (e.st.burn > 0 ? 2 : 0) | (e.st.mark > 0 ? 4 : 0) | (e.st.freeze > 0 ? 8 : 0) | (e.elite ? 16 : 0) | (e.wind ? 32 : 0) | (e.vx < 0 ? 64 : 0) | (e.st.vuln > 0 ? 128 : 0)]);
+    for (const e of this.enemies) s.e.push([e.id, e.k, R(e.x), R(e.y), R(e.hp / e.mhp * 100), (e.st.ice > 0 ? 1 : 0) | (e.st.burn > 0 ? 2 : 0) | (e.st.mark > 0 ? 4 : 0) | (e.st.freeze > 0 ? 8 : 0) | (e.elite ? 16 : 0) | (e.wind ? 32 : 0) | (e.vx < 0 ? 64 : 0) | (e.st.vuln > 0 ? 128 : 0) | (e.shieldT > this.time ? 256 : 0), ...(e.af ? [e.af.join()] : [])]);
     for (const b of this.bullets) s.b.push(b.id, b.spr, R(b.x), R(b.y), R(Math.atan2(b.vy, b.vx) * 10));
     for (const z of this.zones) s.z.push([z.id, z.look, R(z.x), R(z.y), R(z.r), R(z.t * 10)]);
     for (const k of this.strikes) s.z.push([k.id, k.line ? 'line' : k.foe ? 'warn' : 'aim', R(k.x), R(k.y), R(k.r), R((1 - k.t / k.dur) * 100), k.line ? R(k.ang * 100) : 0, k.line || 0]);
@@ -243,6 +245,8 @@ export class Game {
     for (const u of this.pickups) s.u.push([u.id, u.k, R(u.x), R(u.y)]);
     for (const m of this.summons) s.m.push([m.id, m.kind, R(m.x), R(m.y)]);
     for (const q of this.props) s.r.push(q.type ? [q.id, q.k, R(q.x), R(q.y), q.st || 0, q.lb || '', q.type, q.d] : [q.id, q.k, R(q.x), R(q.y), q.st || 0, q.lb || '']);
+    if (this.objs.length) s.o = this.objs.map(o => [o.id, o.k, o.x, o.y]);
+    s.ug = [Math.floor(this.ug || 0), this.uc ? this.uc.who.reduce((a, i) => a | 1 << i, 0) : 0, this.uc ? R(this.uc.t * 10) : 0]; if (this.ch) s.q = [this.ch.k, Math.floor(this.ch.v), this.ch.n, this.ch.s];
     if (this.plat) s.pl = [R(this.plat.x), R(this.plat.y), this.plat.w, this.plat.h];
     if (this.mg) s.mg = [this.mg.k, Math.max(0, Math.ceil(this.mg.t)), this.mg.wait > 0 ? 1 : 0];
     if (this.dg) s.h = `주사위 내기: ${Math.ceil(this.dg.t)}초 뒤 굴려요`; else if (this.hint) s.h = this.hint;
@@ -251,4 +255,4 @@ export class Game {
   }
   cdsOf(p) { const o = {}; for (const k in p.cds) o[k] = Math.round(p.cds[k] * 10) / 10; return o; }
 }
-for (const M of [World, Combat, AI]) for (const k of Object.getOwnPropertyNames(M.prototype)) if (k !== 'constructor') Game.prototype[k] = M.prototype[k];
+for (const M of [World, Combat, AI, Party]) for (const k of Object.getOwnPropertyNames(M.prototype)) if (k !== 'constructor') Game.prototype[k] = M.prototype[k];

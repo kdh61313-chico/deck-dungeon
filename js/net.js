@@ -1,7 +1,7 @@
 // 친구끼리 직접 연결(WebRTC). 방장의 브라우저가 게임 서버 역할을 합니다.
 import { Game } from './sim.js';
 import { saveRun, clearRun } from './save.js';
-const VER = 2, PRE = 'deck-dungeon-v2-', q = new URLSearchParams(location.search);
+const VER = 3, PRE = 'deck-dungeon-v2-', q = new URLSearchParams(location.search);
 // ?peer=주소:포트 를 붙이면 직접 띄운 PeerJS 서버를 씁니다 (개발용)
 const OPT = q.get('peer') ? { host: q.get('peer').split(':')[0], port: +q.get('peer').split(':')[1], path: '/', secure: false } : {};
 const mkPeer = id => id ? new Peer(id, OPT) : new Peer(OPT);
