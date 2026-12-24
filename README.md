@@ -66,6 +66,6 @@ npm test
 | `js/frames.js`, `baker.js` | 동작 장면을 워커에서 미리 굽고 보관 |
 | `js/keyart.js`, `story.js` | 타이틀 풍경, 이야기와 엔딩 |
 | `js/skin.js`, `uifx.js`, `tut.js`, `pad.js`, `music.js` | 픽셀 테두리, 메뉴 효과, 첫 판 훈련, 게임패드, 배경음악 |
-| `js/render.js`, `room.js`, `sprites.js`, `color.js`, `ui.js`, `bag.js`(모험 수첩), `cine.js`(화면 연출), `input.js`, `audio.js`, `main.js` | 화면, 조작, 소리 |
+| `js/render.js`, `vfx.js`(기술 효과), `room.js`, `sprites.js`, `color.js`, `ui.js`, `bag.js`(모험 수첩), `cine.js`(화면 연출), `input.js`, `audio.js`, `main.js` | 화면, 조작, 소리 |
 
 사용한 라이브러리와 글꼴: [PeerJS](https://peerjs.com) (MIT), [Galmuri](https://galmuri.quiple.dev) (SIL OFL 1.1), [Pretendard](https://github.com/orioncactus/pretendard) (SIL OFL 1.1), [Black Han Sans](https://github.com/zesstype/Black-Han-Sans) (SIL OFL 1.1). 라이선스 전문은 `lib/`에 있습니다.
