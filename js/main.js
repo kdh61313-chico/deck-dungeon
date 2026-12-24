@@ -3,7 +3,9 @@ import { Host, Client, Voice } from './net.js';
 import { data, store, loadRun, clearRun, backup, restore } from './save.js';
 import { prof, reward, build, buyLook, wear, own, buyEgg, claim, checkAch, daily, BACKS } from './meta.js';
 import { townOf, isTown } from './town.js';
-import { S, $, toast, log, title, busy, lobby, result, clearScreen, pend, pendReady, panel, hud, hudTown, minimap, initQuick, initIcons, faces, wipe } from './ui.js';
+import { S, $, toast, log, title, busy, lobby, result, clearScreen, pend, pendReady, panel, hud, hudTown, minimap, initQuick, initIcons, faces } from './ui.js';
+import * as FX from './cine.js';
+import { bagTab, bagStep } from './bag.js';
 import * as R from './render.js';
 import { inp, setup, isTouch } from './input.js';
 import { play, unlock, vol, scene } from './audio.js';
@@ -15,7 +17,7 @@ const args = new URLSearchParams(location.search), urlCode = (args.get('r') || '
 const playing = () => ['play', 'lobby'].includes(S.st?.phase) && !!net, inRun = () => S.st?.phase === 'play' && !!net;
 const gotKey = o => o.stats.time + ':' + o.score;
 const runInfo = () => { const r = loadRun(); if (!r) return ''; try { const o = JSON.parse(r.s); return o.mode === 'endless' ? '무한 모드' : `${CHAPTERS[o.chapter].name} ${o.zone}번째 방`; } catch { return ''; } };
-const home = () => { S.st = S.me = S.my = S.panel = S.ph = null; document.body.classList.remove('town'); wipeKey = ''; buf = []; off = null; pred = shown = null; roomKey = ''; scene.ch = -1; scene.boss = false; $('#hud').hidden = true; $('#net').hidden = true; $('#pend').hidden = true; panel(); S.nav = 'home'; go(); };
+const home = () => { FX.reset(); S.peek = null; S.hp = S.gs = null; $('#low').classList.remove('on'); S.st = S.me = S.my = S.panel = S.ph = null; document.body.classList.remove('town'); wipeKey = ''; buf = []; off = null; pred = shown = null; roomKey = ''; scene.ch = -1; scene.boss = false; $('#hud').hidden = true; $('#net').hidden = true; $('#pend').hidden = true; panel(); S.nav = 'home'; go(); };
 const go = () => { R.opt.side = 1; title(urlCode, runInfo()); };
 const opts = () => { R.opt.shake = data.shk; R.opt.q = data.q; R.opt.num = +data.num; };
 function quit() { if (voice?.stream) voice.toggle(); net?.close(); net = voice = null; S.voice = false; home(); }
@@ -24,9 +26,10 @@ const on = {
   msg(m) {
     if (m.t === 's') { const now = performance.now(), o = now - m.n; if (off == null || o < off || o - off > 1500) off = o; else off += (o - off) * .004; if (buf.length && m.n < buf[buf.length - 1].n) { if (buf[buf.length - 1].n - m.n < 3000) { R.fx(m.fx, { me: S.my }); return; } buf = []; off = o; } buf.push(m); if (buf.length > 30) buf.shift(); lastC = m.c || lastC; if (S.st) R.fx(m.fx, { me: S.my }); }
     else if (m.t === 'st') { S.st = m; const k = [m.phase, m.chapter, m.zone, m.rtype].join(), back = m.phase === 'lobby' && S.ph !== 'lobby'; S.ph = m.phase; if (back) { net.me.prof = prof(); net.send({ t: 'prof', o: net.me.prof }); if (S.mode === 'daily') S.mode = 'story'; } if (k !== roomKey) { roomKey = k; buf = []; pred = null; R.clearFx(); if (!['menu', 'set', 'help', 'bag'].includes(S.panel)) S.panel = null; S.pick.fa = S.pick.fb = null; } if (m.over && S.my != null && data.seen !== gotKey(m.over)) { data.seen = gotKey(m.over); S.got = reward(m.over, S.my); } voice?.update(m.ps, S.my); refresh(); }
-    else if (m.t === 'me') { S.me = m; S.my = m.i; if (S.st) refresh(); }
+    else if (m.t === 'me') { S.me = m; S.my = m.i; FX.gains(m, S.st); if (S.st) refresh(); }
+    else if (m.t === 'peek') { S.peek = m; if (S.panel === 'bag') panel(); }
     else if (m.t === 'msg') { log(m); if (m.kind === 'chat') { R.say(m.i, m.text.length > 14 ? m.text.slice(0, 13) + '…' : m.text, 3.5); play('chat'); } }
-    else if (m.t === 'toast') toast(m.text); else if (m.t === 'kiosk') { S.panel = 'kiosk'; S.mini = m.mini; refresh(); play('buy'); } else if (m.t === 'forge') { S.panel = 'forge'; refresh(); play('open'); }
+    else if (m.t === 'toast') { if (!/^(아티팩트 획득|궁극 카)/.test(m.text)) toast(m.text); } else if (m.t === 'kiosk') { S.panel = 'kiosk'; S.mini = m.mini; refresh(); play('buy'); } else if (m.t === 'forge') { S.panel = 'forge'; refresh(); play('open'); }
     else if (m.t === 'town') { const k = townOf(m.k); if (k) { S.panel = k; refresh(); play('open'); } else toast('분수에 동전을 던졌어요. 좋은 일이 생길 것 같아요!'); }
   },
   bye(t) { if (voice?.stream) voice.toggle(); net = voice = null; S.voice = false; home(); toast(t); },
@@ -34,7 +37,7 @@ const on = {
 };
 function refresh() {
   const st = S.st; if (!st || S.my == null) return; const game = st.phase === 'play', town = st.phase === 'lobby'; $('#hud').hidden = !game && !town; document.body.classList.toggle('town', town);
-  R.opt.side = 0; const wk = st.phase + (st.phase === 'play' ? st.chapter + ':' + st.zone + st.rtype : ''); if (wk !== wipeKey) { if (wipeKey && (st.phase === 'play' || st.phase === 'lobby')) wipe(); wipeKey = wk; }
+  R.opt.side = 0; const wk = st.phase + (st.phase === 'play' ? st.chapter + ':' + st.zone + st.rtype : ''); if (wk !== wipeKey) { if (wipeKey && (st.phase === 'play' || st.phase === 'lobby')) FX.wipe(st); if (st.phase !== 'play') { FX.reset(); S.peek = null; S.hp = S.gs = null; $('#low').classList.remove('on'); } wipeKey = wk; }
   if (town) { lobby(); scene.ch = 4; scene.boss = false; } else if (st.phase === 'over') { S.panel = null; result(); } else { clearScreen(); scene.ch = st.chapter; scene.boss = st.room.kind === 'boss' && st.room.lock; }
   minimap(); pend(); panel();
 }
@@ -92,14 +95,18 @@ function aimPoint() {
 const send = m => { const [ax, ay] = aimPoint(); net.send({ ...m, ax: Math.round(ax), ay: Math.round(ay) }); };
 function act(a, i) {
   if (a === 'esc') { if (!$('#chatbox').hidden) { $('#chatbox').hidden = true; document.activeElement.blur(); } else if (S.panel) S.panel = null; else if (net && S.st) S.panel = 'menu'; else if (!S.st && !net && S.nav !== 'home') { S.nav = 'home'; return go(); } panel(); refresh(); return; }
-  if (!net || !S.st) return;
-  if (S.st.phase === 'lobby' && ['card', 'item', 'bag'].includes(a)) return; if (a === 'card') { if (!$('#pend').hidden) { const q = S.me.pend; if (q.opts[i] && pendReady()) { $(`#pend [data-p="${i}"]`)?.click(); } return; } const c = S.me.deck[S.me.hand[i]], my = shown?.p.find(p => p[0] === S.my); if (!c || !my) return; if (lastC[c.id] > 0 || my[8] / 10 < CARDS[c.id].cost) { play('no'); return; } send({ t: 'card', i }); play('card'); }
+  if (!net || !S.st) return; if (S.panel === 'bag' && ['card', 'item', 'use', 'dodge', 'grab', 'ping'].includes(a)) return;
+  if (S.st.phase === 'lobby' && ['card', 'item', 'bag'].includes(a)) return; if (a === 'card') { if (!$('#pend').hidden) { const q = S.me.pend; if (q.opts[i] && pendReady()) { $(`#pend [data-p="${i}"]`)?.click(); } return; } const c = S.me.deck[S.me.hand[i]], my = shown?.p.find(p => p[0] === S.my); if (!c || !my) return; if (lastC[c.id] > 0 || my[8] / 10 < CARDS[c.id].cost) { play('no'); return; } send({ t: 'card', i }); S.used = i; S.usedT = performance.now(); play('card'); }
   if (a === 'dodge') send({ t: 'dodge', mx: inp.mx, my: inp.my }); if (a === 'item') send({ t: 'item', i }); if (a === 'grab') { send({ t: 'grab' }); play('grab'); } if (a === 'ping') send({ t: 'ping' }); if (a === 'use') net.send({ t: 'use' });
-  if (['bag', 'emote', 'menu'].includes(a)) { S.panel = S.panel === a ? null : a; panel(); refresh(); } if (a === 'chat') { const c = $('#chatbox'); c.hidden = !c.hidden; if (!c.hidden) c.querySelector('input').focus({ preventScroll: true }); }
+  if (['bag', 'emote', 'menu'].includes(a)) { S.panel = S.panel === a ? null : a; if (a === 'bag') { play(S.panel ? 'open' : 'close'); S.pick.pal = ''; peek(); } panel(); refresh(); } if (a === 'chat') { const c = $('#chatbox'); c.hidden = !c.hidden; if (!c.hidden) c.querySelector('input').focus({ preventScroll: true }); }
   if (a === 'voice') { if (S.solo) return toast('혼자 할 때는 음성을 쓸 수 없어요.'); voice.toggle().then(b => { S.voice = b; $('[data-a=voice]').classList.toggle('on', b); toast(b ? '음성을 켰어요. 음성을 켠 친구와 대화할 수 있어요.' : '음성을 껐어요.'); }).catch(() => toast('마이크를 쓸 수 없어요. 브라우저의 마이크 권한을 확인해 주세요.')); }
 }
 // ---------- 보간: 두 화면 상태 사이를 부드럽게 ----------
 const L = (a, b, k) => a + (b - a) * k;
+// 수첩이 열려 있는 동안 파티 정보를 1초마다 받아 옴
+let pkT = 0; const peek = () => { pkT = performance.now(); if (net && inRun()) net.send({ t: 'peek' }); };
+R.opt.ev = (k, a) => { if (k === 'boss') FX.boss(a); else if (S.st?.phase === 'play') FX.kill(a); };
+document.addEventListener('keydown', e => { if (S.panel !== 'bag' || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return; const n = /^Digit([1-6])$/.exec(e.code); if (n ? bagTab(n[1] - 1) : e.code === 'KeyQ' ? (bagStep(-1), 1) : e.code === 'KeyE' ? (bagStep(1), 1) : 0) { play('ui'); panel(); e.preventDefault(); } });
 function view(now) {
   if (!buf.length) return null; const t = now - off - (S.host ? 62 : 118); let i = buf.length - 1; while (i > 0 && buf[i].n > t) i--; const a = buf[i], b = buf[i + 1] || a, k = b === a ? 0 : clamp((t - a.n) / (b.n - a.n), 0, 1), far = (x, y, u, v) => Math.abs(x - u) + Math.abs(y - v) > 70;
   const mix = (A, B, ix, iy) => { const m = new Map(A.map(o => [o[0], o])); return B.map(o => { const q = m.get(o[0]); if (!q || far(q[ix], q[iy], o[ix], o[iy])) return o; const r = o.slice(); r[ix] = L(q[ix], o[ix], k); r[iy] = L(q[iy], o[iy], k); return r; }); };
@@ -119,7 +126,7 @@ function frame(now) {
     my[1] = pred.x; my[2] = pred.y; my.mv = mx || my_ || my.mv; const [ax, ay] = aimPoint(); if (!busyUi) my[3] = Math.atan2(ay - my[2], ax - my[1]);
     let q = null, bd = town ? 50 : 34; for (const r of v.r) if (r[5] && !['plate', 'gate', 'racer', 'crate2'].includes(r[1])) { const d = Math.hypot(r[2] - my[1], r[3] - my[2]); if (d < bd) { bd = d; q = r; } } near = q && (!dead || q[1] === 'kiosk') && !st.room.lock ? `${inp.touch ? '사용 버튼' : 'E'}: ${q[5]}` : ''; if (!town && (S.panel === 'kiosk' || S.panel === 'forge')) { const k = v.r.find(r => r[1] === (S.panel === 'forge' ? 'anvil' : 'kiosk')); if (!k || Math.hypot(k[2] - my[1], k[3] - my[2]) > 58) { S.panel = null; panel(); pend(); } }
   }
-  shown = v; R.draw(v, st, S.my, dt, now / 1000); town ? hudTown(v, near || (data.runs ? '' : '"던전 고르기"를 누르거나 보라색 문으로 가면 출발할 수 있어요')) : hud(v, near);
+  FX.tick(dt, !st.room.lock); if (S.panel === 'bag' && now - pkT > 1000) peek(); shown = v; R.draw(v, st, S.my, dt, now / 1000); town ? hudTown(v, near || (data.runs ? '' : '"던전 고르기"를 누르거나 보라색 문으로 가면 출발할 수 있어요')) : hud(v, near);
   if (net && now - sent > (S.host ? 30 : 45)) { sent = now; const [ax, ay] = aimPoint(); net.send({ t: 'in', mx: +mx.toFixed(2), my: +my_.toFixed(2), fire: inp.fire && !busyUi && !locked, ax: Math.round(ax), ay: Math.round(ay) }); }
 }
 document.fonts.load('40px BlackHan', '덱'); document.fonts.load('bold 12px Pretendard', '가'); document.fonts.load('bold 12px Galmuri', '1'); opts(); skin(); if (isTouch) S.tabs.help = 'touch'; initIcons(); R.init($('#cv')); setup($('#cv'), act, playing); initQuick(); home(); requestAnimationFrame(frame);

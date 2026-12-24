@@ -95,6 +95,7 @@ export class Game {
       case 'buy': this.buy(p, m); break;
       case 'gift': { const q = this.players.find(q => q.i === m.to), n = Math.floor(+m.n); if (q && q !== p && n > 0 && n <= p.gold) { p.gold -= n; q.gold += n; p.priv = q.priv = 1; this.say(`${p.name} → ${q.name}: ${n}골드 송금`); this.dirty(); } break; }
       case 'mod': { const o = p.mods[m.i | 0]; if (o) { const cap = GEAR[p.gear.w].slots; if (!o.on && p.mods.filter(q => q.on).length >= cap) this.to(p, { t: 'toast', text: `무기 슬롯이 ${cap}칸이에요. 먼저 하나를 빼 주세요.` }); else { o.on = !o.on; this.calc(p); } } break; }
+      case 'peek': if ((p.pkT || 0) < this.time && this.phase === 'play') { p.pkT = this.time + .4; this.to(p, { t: 'peek', time: Math.floor(this.stats.time), rooms: this.stats.rooms, bosses: this.stats.bosses, ps: this.players.map(q => ({ i: q.i, hp: Math.ceil(q.hp), mhp: q.mhp, gold: q.gold, deck: q.deck, arts: q.arts, gear: q.gear, mods: q.mods.filter(o => o.on).map(o => o.id), cons: q.cons, dmg: Math.round(q.tally.dmg), heal: Math.round(q.tally.heal), kills: q.tally.kills, down: q.tally.down, cnt: q.cnt || {} })) }); } break;
       case 'emote': if ((p.emT || 0) < this.time) { p.emT = this.time + .6; this.f('emote', p.i, m.i | 0); } break;
       case 'ping': aim(); this.f('ping', p.ax | 0, p.ay | 0, p.i); break;
       case 'chat': { const s = String(m.text || '').slice(0, 80).trim(); if (s && (p.chT || 0) < this.time) { p.chT = this.time + .4; this.out.push({ t: 'msg', kind: 'chat', i: p.i, name: p.name, text: s }); } break; }
@@ -212,7 +213,7 @@ export class Game {
 
   // ---------- 저장 / 전송 ----------
   save() {
-    const keys = ['mode', 'diff', 'asc', 'chapter', 'zone', 'rtype', 'path', 'curses', 'mut', 'day', 'gem', 'boss', 'won', 'seenEv', 'revives', 'shards', 'stats', 'code', 'secretStep'], o = { v: 2 };
+    const keys = ['mode', 'diff', 'asc', 'chapter', 'zone', 'rtype', 'path', 'trail', 'curses', 'mut', 'day', 'gem', 'boss', 'won', 'seenEv', 'revives', 'shards', 'stats', 'code', 'secretStep'], o = { v: 2 };
     keys.forEach(k => o[k] = this[k]);
     o.players = this.players.map(p => { const q = {}; for (const k of ['pid', 'i', 'name', 'cls', 'path', 'gold', 'deck', 'mods', 'gear', 'arts', 'cons', 'perm', 'pend', 'dead', 'hp', 'unlocks', 'tally', 'cnt', 'look', 'title', 'back', 'pet', 'petLv', 'hid', 'mast', 'dk', 'rec']) q[k] = p[k]; return q; });
     return JSON.stringify(o);
@@ -225,11 +226,11 @@ export class Game {
   // 가끔 바뀌는 공용 상태
   state() {
     const r = this.room();
-    return { t: 'st', v: this.sv, phase: this.phase, mode: this.mode, diff: this.diff, asc: this.asc, chapter: this.chapter, zone: this.zone, rtype: this.rtype, path: this.path, curses: this.curses, mut: this.mut, gem: Math.floor(this.gem), boss: this.boss, revives: this.revives, shards: this.shards.length, wave: this.stats.wave,
+    return { t: 'st', v: this.sv, phase: this.phase, mode: this.mode, diff: this.diff, asc: this.asc, chapter: this.chapter, zone: this.zone, rtype: this.rtype, path: this.path, trail: this.trail || [], curses: this.curses, mut: this.mut, gem: Math.floor(this.gem), boss: this.boss, revives: this.revives, shards: this.shards.length, wave: this.stats.wave,
       room: { g: r.g, lock: !!r.lock, kind: r.kind, type: r.type, done: !!r.done }, over: this.over,
       ps: this.players.map(p => ({ i: p.i, name: p.name, cls: p.cls, path: p.path, on: p.on, dead: p.dead, ready: p.ready, wait: p.pend.length > 0, voice: p.voice || null, look: p.look, title: p.title, pet: p.pet, petLv: p.petLv, back: p.back, rec: p.rec, mast: p.mast?.[p.cls] || 0 })) };
   }
-  priv(p) { return { t: 'me', i: p.i, cls: p.cls, path: p.path, gold: p.gold, deck: p.deck, hand: p.hand, mods: p.mods, slots: GEAR[p.gear.w].slots, gear: p.gear, arts: p.arts, cons: p.cons, pend: p.pend[0] || null, kiosk: p.kiosk || null, mm: p.mm, spd: this.spd(p), noslip: p.s.noslip, s: p.s, mhp: p.mhp, base: CLASSES[p.cls].spd, pm: this.priceMul(p), rm: this.revMul(p), fg: this.room().fg?.[p.i] || 0, dk: p.dk?.[p.cls] || 0 }; }
+  priv(p) { return { t: 'me', i: p.i, cls: p.cls, path: p.path, gold: p.gold, deck: p.deck, hand: p.hand, disc: p.disc, mods: p.mods, slots: GEAR[p.gear.w].slots, gear: p.gear, arts: p.arts, cons: p.cons, pend: p.pend[0] || null, kiosk: p.kiosk || null, mm: p.mm, spd: this.spd(p), noslip: p.s.noslip, s: p.s, mhp: p.mhp, base: CLASSES[p.cls].spd, pm: this.priceMul(p), rm: this.revMul(p), fg: this.room().fg?.[p.i] || 0, dk: p.dk?.[p.cls] || 0 }; }
   // 자주 보내는 화면 상태. 짧은 배열로 압축합니다.
   snap() {
     const R = Math.round, s = { t: 's', n: R(this.time * 1000), p: [], e: [], b: [], z: [], u: [], m: [], r: [] };

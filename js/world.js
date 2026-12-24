@@ -7,7 +7,7 @@ const CALM = ['shop', 'forge', 'event', 'casino', 'rest', 'puzzle', 'mini'], WAR
 
 export class World {
   start(mode, diff, asc, o = {}) {
-    Object.assign(this, { mode, diff, asc: asc | 0, phase: 'play', chapter: 0, zone: 0, path: [], curses: [], mut: (o.mut || []).filter(k => MUTS[k]), day: o.day || '', gem: 0, revives: 0, shards: [], over: null, won: false, endT: 0, stats: { rooms: 0, bosses: 0, time: 0, wave: 0 }, secretStep: 2 + ri(STEPS - 3), seenEv: [] }); this.pickBoss();
+    Object.assign(this, { mode, diff, asc: asc | 0, phase: 'play', chapter: 0, zone: 0, path: [], trail: [], curses: [], mut: (o.mut || []).filter(k => MUTS[k]), day: o.day || '', gem: 0, revives: 0, shards: [], over: null, won: false, endT: 0, stats: { rooms: 0, bosses: 0, time: 0, wave: 0 }, secretStep: 2 + ri(STEPS - 3), seenEv: [] }); this.pickBoss();
     if (this.mu('curse')) { this.addCurse(); this.addCurse(); }
     for (const p of this.players) {
       p.ready = false; this.initP(p); p.gold = 40; p.cnt = {};
@@ -35,7 +35,7 @@ export class World {
   // ---------- 방 ----------
   // o.stay: 단계를 올리지 않음(시작, 이어하기), o.exits: 숨겨진 방에서 원래 문을 이어받음
   goRoom(type, o = {}) {
-    if (!o.stay) { if (type === 'deep' || type === 'void') { this.chapter++; this.zone = 0; this.path = []; this.secretStep = 2 + ri(STEPS - 3); this.pickBoss(); } else if (type !== 'secret') this.zone++; }
+    if (!o.stay) { if (type === 'deep' || type === 'void') { (this.trail ||= []).push({ boss: this.boss, path: this.path }); this.chapter++; this.zone = 0; this.path = []; this.secretStep = 2 + ri(STEPS - 3); this.pickBoss(); } else if (type !== 'secret') this.zone++; }
     if (type === 'deep') type = 'start'; if (type === 'void') type = 'boss';
     this.rtype = type; this.phase = 'play'; for (const p of this.on()) { p.priv = 1; if (type === 'start' && !p.dead) this.heal(p, p.mhp * .35); }
     if (type === 'shop' || type === 'start' || type === 'camp' || type === 'arena') for (const p of this.players) this.rollKiosk(p);

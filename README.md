@@ -33,7 +33,7 @@
 | 회피 | 스페이스, 마우스 오른쪽 | 회피 버튼 |
 | 소모품 / 사용 | Q, R / E | 버튼 |
 | 친구 들기, 던지기 | C | 버튼 |
-| 덱과 장비 | Tab | 카드 모양 버튼 |
+| 모험 수첩 (내 정보, 덱, 장비, 아티팩트, 탐험, 파티) | Tab, 1~6으로 탭 이동 | 카드 모양 버튼 |
 | 채팅 / 이모티콘 / 핑 | Enter / T / G | 위쪽 버튼 |
 
 ## 연결이 안 될 때
@@ -62,6 +62,6 @@ npm test
 | `js/net.js` | 온라인 연결, 재접속, 음성 |
 | `js/model.js`, `cast.js`, `cast2.js`, `hero.js`, `rig.js`, `anim.js` | 입체 모델을 픽셀로 굽는 렌더러, 캐릭터와 적, 동작 |
 | `js/frames.js`, `baker.js` | 동작 장면을 워커에서 미리 굽고 보관 |
-| `js/render.js`, `room.js`, `sprites.js`, `color.js`, `ui.js`, `input.js`, `audio.js`, `main.js` | 화면, 조작, 소리 |
+| `js/render.js`, `room.js`, `sprites.js`, `color.js`, `ui.js`, `bag.js`(모험 수첩), `cine.js`(화면 연출), `input.js`, `audio.js`, `main.js` | 화면, 조작, 소리 |
 
 사용한 라이브러리와 글꼴: [PeerJS](https://peerjs.com) (MIT), [Galmuri](https://galmuri.quiple.dev) (SIL OFL 1.1), [Pretendard](https://github.com/orioncactus/pretendard) (SIL OFL 1.1), [Black Han Sans](https://github.com/zesstype/Black-Han-Sans) (SIL OFL 1.1). 라이선스 전문은 `lib/`에 있습니다.

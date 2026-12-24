@@ -63,7 +63,7 @@ export class AI {
   edge(e) { const c = tileAt(this.room().g, e.x + Math.sign(e.vx) * 10, e.y + Math.sign(e.vy) * 10); if (c === 'o' || c === 'l') e.vx = e.vy = 0; } // 구덩이, 용암 앞에서 멈춤
   // ---------- 보스: 제너레이터로 패턴을 이어 갑니다. yield 값만큼 기다립니다. ----------
   tickBoss(e, dt, t) {
-    dt *= this.asc >= 10 ? 1.2 : 1; e.t += dt; if (!e.gen) { e.gen = this[{ frost: 'bFrost', witch: 'bWitch', dragon: 'bDragon', furnace: 'bFurnace', guard: 'bGuard', ceo: 'bCeo', star: 'bStar' }[e.k]](e); e.wait = 1.4; }
+    dt *= this.asc >= 10 ? 1.2 : 1; e.t += dt; if (!e.gen) { e.gen = this[{ frost: 'bFrost', witch: 'bWitch', dragon: 'bDragon', furnace: 'bFurnace', guard: 'bGuard', ceo: 'bCeo', star: 'bStar' }[e.k]](e); e.wait = e.t < .2 ? 2.1 : 1.4; }
     const f = e.hp / e.mhp, ph = f > .66 ? 0 : f > .33 ? 1 : 2; if (ph > (e.ph || 0)) { // 단계가 바뀌면 잠시 단단해지고 새 공격을 섞음
       e.ph = ph; e.rage = ph; e.gen = null; e.busy = 0; e.wind = 0; e.vx = e.vy = 0; e.wait = 1.1; e.shieldT = this.time + 1.2; this.f('txt', e.x | 0, e.y - 44 | 0, ph === 1 ? '2단계!' : '마지막 단계!', 'fire'); this.f('snd', 'roar'); this.f('nova', e.x | 0, e.y | 0, 120, 'smash'); this.f('phase', ph); this.ring(e, 18 + ph * 4, 85, 0); this.bullets = this.bullets.filter(b => !b.foe || b.src === e); if (Math.random() < .6) { const [x, y] = this.spot(40); this.pickups.push({ id: this.id(), k: 'heart', x, y }); } return; }
     if ((e.wait -= dt * (1 + .1 * (e.ph || 0))) <= 0) { const r = e.gen.next(); if (r.done) e.gen = null; else e.wait += r.value; }
