@@ -1,6 +1,6 @@
 // Tab을 누르면 열리는 모험 수첩: 내 정보, 덱, 장비, 아티팩트, 탐험, 파티
-import { CLASSES, PATHS, CARDS, MODS, GEAR, ARTS, CONS, RAR, ELEM, CHAPTERS, ENEMIES, UPCD, SETS, STAT_KO, CURSES, MUTS, ROOMS, STEPS, DIFF, cardDesc, statText, gearName } from './data.js';
-import { S, esc, ic, face, beast, tabs, btn, G, CO, GI, cardH, it, artIt, cardImg, setBox } from './ui.js';
+import { AWK, RESO, CLASSES, PATHS, CARDS, MODS, GEAR, ARTS, CONS, RAR, ELEM, CHAPTERS, ENEMIES, UPCD, SETS, STAT_KO, CURSES, MUTS, ROOMS, STEPS, DIFF, cardDesc, statText, gearName } from './data.js';
+import { awIt, resoIt, S, esc, ic, face, beast, tabs, btn, G, CO, GI, cardH, it, artIt, cardImg, setBox } from './ui.js';
 import { icon, url, ci, MI, AI_, RI } from './sprites.js';
 import { PCOL } from './render.js';
 import { keyName } from './input.js';
@@ -58,14 +58,15 @@ function gear() {
 }
 // ---------- 아티팩트 ----------
 function arts() {
+  if (S.tabs.b_arts === 'aw') { const w = S.me.aw || {}, L = Object.keys(w); return (L.length ? grid(L.map(k => awIt(k, w[k])).join('')) : none('아직 각성이 없어요.')) + `<h4>공명</h4>${grid(Object.values(RESO).map(r => resoIt(r, w)).join(''))}`; }
   const A = S.me.arts; if (S.tabs.b_arts === 'own') return A.length ? grid(A.map(a => artIt(a)).join('')) : none('엘리트와 보스를 잡거나 키오스크에서 살 수 있어요.');
   return `<p class="dim">같은 세트를 2개, 3개 모으면 효과가 켜져요.</p><div class="sets">${Object.values(SETS).map(s => [s, s.arts.filter(a => A.includes(a)).length]).sort((a, b) => b[1] - a[1]).map(([s, n]) => `<div class="set n${n}" style="--e:${s.col}"><header><b>${s.name}</b><em>${n}/3</em></header><div class="tri">${s.arts.map(a => `<span class="${A.includes(a) ? 'on' : ''}">${ic(...AI_[a], 48)}<small>${ARTS[a].name}</small></span>`).join('')}</div><p class="${n > 1 ? 'on' : ''}"><b>2</b>${s.two[0]}</p><p class="${n > 2 ? 'on' : ''}"><b>3</b>${s.three[0]}</p></div>`).join('')}</div>`;
 }
 // ---------- 탐험 ----------
 function map() {
-  const st = S.st, pk = S.peek; if (S.tabs.b_map === 'rule') return `${st.curses.length ? `<h4>저주 ${st.curses.length}개 · 돈과 룬석 +${st.curses.length * 25}%</h4>${grid(st.curses.map(c => it(ic('comet', '#b07aff', 48), '#b07aff', CURSES[c].name, CURSES[c].desc)).join(''))}` : none('걸린 저주가 없어요. 저주를 받으면 돈과 룬석을 더 얻어요.')}${st.mut.length ? `<h4>오늘의 규칙</h4>${grid(st.mut.map(c => it(ic('sun', '#ffb03c', 48), '#ffb03c', MUTS[c].name, MUTS[c].desc)).join(''))}` : ''}`;
+  const st = S.st, pk = S.peek; if (S.tabs.b_map === 'rule') return `${st.curses.length ? `<h4>저주 ${st.curses.length}개 · 돈과 룬석 +${st.curses.length * 25}%</h4>${grid(st.curses.map(c => it(ic('comet', '#b07aff', 48), '#b07aff', CURSES[c].name, CURSES[c].desc)).join(''))}` : none('걸린 저주가 없어요. 저주를 받으면 돈과 룬석을 더 얻어요.')}${st.mut.length ? `<h4>이변과 규칙</h4>${grid(st.mut.map(c => it(ic('sun', '#ffb03c', 48), '#ffb03c', (c === st.tw ? '이번 챕터: ' : '') + MUTS[c].name, MUTS[c].desc)).join(''))}` : ''}`;
   const big = (n, v) => `<div><small>${n}</small><b>${v}</b></div>`, top = `<div class="bigs four">${big('전투 시간', pk ? time(pk.time) : '…')}${big('깬 방', pk ? pk.rooms : '…')}${big('난이도', DIFF[st.diff].name + (st.asc ? ` <i>고난도 ${st.asc}</i>` : ''))}${st.mode === 'endless' ? big('웨이브', st.wave) : big('별의 조각', `${st.shards}<i>/3</i>`)}</div>`; if (st.mode === 'endless') return top + none('무한 모드에서는 갈림길 없이 계속 싸워요.');
-  const row = i => { const past = i < st.chapter ? (st.trail || [])[i] : null, now = i === st.chapter, P = past ? past.path : now ? st.path : [], C = CHAPTERS[i], left = now && i < 3 ? Math.max(0, STEPS + 2 - st.zone) : 0, bossNow = now && st.rtype === 'boss', bk = past?.boss || (now ? st.boss : null), rm = P.filter(k => k !== 'boss');
+  const row = i => { const past = i < st.chapter ? (st.trail || [])[i] : null, now = i === st.chapter, P = past ? past.path : now ? st.path : [], C = CHAPTERS[i], left = now && i < 3 ? Math.max(0, (st.steps || STEPS) + 2 - st.zone) : 0, bossNow = now && st.rtype === 'boss', bk = past?.boss || (now ? st.boss : null), rm = P.filter(k => k !== 'boss');
     return `<div class="chap ${now ? 'now' : past ? 'past' : 'next'}" style="--e:${C.col.wt};--f:${C.col.f1};--n:${i}"><header><em>${i < 3 ? `챕터 ${i + 1}` : '숨은 챕터'}</em><b>${C.name}</b><small>${past ? '돌파!' : now ? bossNow ? '보스와 싸우는 중' : `보스까지 ${left}칸` : ''}</small></header><div class="road">${rm.map((k, j) => `<i class="${now && !bossNow && j === rm.length - 1 ? 'here' : ''}" style="--n:${j}" title="${k === 'start' ? '입구' : ROOMS[k]?.name || ''}">${ri(k, 24)}</i>`).join('')}${Array.from({ length: Math.max(0, left - 1) }, () => '<i class="q"></i>').join('')}<span class="bossp ${past ? 'dead' : ''} ${bossNow ? 'here' : ''}">${bk && (past || now) ? beast(bk, 64) : ic('crown', '#54466e', 24)}<small>${bk && (past || now) ? ENEMIES[bk].name : '보스'}</small></span></div></div>`; };
   return top + `<div class="chaps">${[0, 1, 2, ...(st.chapter > 2 ? [3] : [])].map(row).join('')}</div>`;
 }
@@ -79,7 +80,7 @@ function party() {
 }
 export function bagPanel(purse) {
   const m = S.me, st = S.st, T = S.tabs.bag, on = m.mods.filter(o => o.on).length, spare = m.mods.length > on && on < m.slots ? 1 : 0, nw = S.fresh || {};
-  const L = [['me', '내 정보', ['shield', '#e05a4e']], ['deck', '덱', ['bag']], ['gear', '장비', ['armor', '#8fb4d8']], ['arts', '아티팩트', ['gem', '#c79cff']], ['map', '탐험', ['comet', '#b07aff']], ['party', '파티', ['heart', '#ff4a6a']]].map(([k, n, i]) => [k, n, i, nw[k] && k !== T ? nw[k] : 0]); delete nw[T];
-  const sub = { me: [['sum', '요약'], ['stat', '능력치']], deck: [['card', `카드 ${m.deck.length}`], ['ana', '분석'], ['pile', '더미']], gear: [['wear', '착용'], ['mod', `개조 ${on}/${m.slots}`, null, spare ? '!' : 0]], arts: [['own', `가진 것 ${m.arts.length}`], ['set', '세트']], map: [['path', '지나온 길'], ['rule', `저주와 규칙 ${st.curses.length + st.mut.length || ''}`]], party: [['mate', '동료'], ['stat', '활약']] }[T];
+  const L = [['me', '내 정보', ['shield', '#e05a4e']], ['deck', '덱', ['bag']], ['gear', '장비', ['armor', '#8fb4d8']], ['arts', '힘', ['gem', '#c79cff']], ['map', '탐험', ['comet', '#b07aff']], ['party', '파티', ['heart', '#ff4a6a']]].map(([k, n, i]) => [k, n, i, nw[k] && k !== T ? nw[k] : 0]); delete nw[T];
+  const sub = { me: [['sum', '요약'], ['stat', '능력치']], deck: [['card', `카드 ${m.deck.length}`], ['ana', '분석'], ['pile', '더미']], gear: [['wear', '착용'], ['mod', `개조 ${on}/${m.slots}`, null, spare ? '!' : 0]], arts: [['aw', `각성 ${Object.keys(m.aw || {}).length}`], ['own', `가진 것 ${m.arts.length}`], ['set', '세트']], map: [['path', '지나온 길'], ['rule', `저주와 규칙 ${st.curses.length + st.mut.length || ''}`]], party: [['mate', '동료'], ['stat', '활약']] }[T];
   return `<div class="panel fix bag"><header class="top"><h2>모험 수첩</h2>${purse}${btn('data-x="1" aria-label="닫기"', '닫기', 'ghost out')}</header>${tabs('bag', L)}${subs(T, sub)}<div class="body ${T === 'deck' && S.tabs.b_deck === 'card' ? 'split' : ''}" data-scroll>${{ me, deck, gear, arts, map, party }[T]()}</div><footer class="keys-hint"><kbd>1</kbd>~<kbd>6</kbd> 탭 이동<kbd>${keyName('bag')}</kbd> 닫기</footer></div>`;
 }

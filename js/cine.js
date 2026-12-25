@@ -1,5 +1,5 @@
 // 화면 연출: 방 전환, 챕터 카드, 보스 등장, 획득 알림, 연속 처치
-import { CARDS, MODS, GEAR, ARTS, CHAPTERS, ENEMIES, ROOMS, ELEM, RAR, SETS, gearName } from './data.js';
+import { MUTS, CARDS, MODS, GEAR, ARTS, CHAPTERS, ENEMIES, ROOMS, ELEM, RAR, SETS, gearName } from './data.js';
 import { S, $, ic, beast, faces, GI, face } from './ui.js';
 import { ci, MI, AI_, RI } from './sprites.js';
 import { play } from './audio.js';
@@ -14,7 +14,8 @@ const WHO = { frost: '동굴을 얼린 거대한 주먹', witch: '눈보라를 �
 // 방을 옮길 때: 다음 방의 색과 그림이 담긴 띠가 걷힘. 새 챕터는 제목 카드를 보여 줌
 export function wipe(st) {
   const w = $('#wipe'); if (calm) return; const town = st.phase === 'lobby', start = !town && st.rtype === 'start', C = CHAPTERS[town ? 4 : st.chapter];
-  if (start) return put(w, `<div class="cc" style="--e:${C.col.wt};--f:${C.col.f1};--b:${C.col.bg}"><i></i><i></i><section><em>${st.chapter < 3 ? `챕터 ${st.chapter + 1}` : '숨은 챕터'}</em><h2>${[...C.name].map((c, i) => `<span style="--n:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</h2><p>${SUB[st.chapter] || ''}</p></section></div>`, 'on', 2500);
+  if (start) S.intro = performance.now() + (st.tw ? 3000 : 2100);
+  if (start) return put(w, `<div class="cc" style="--e:${C.col.wt};--f:${C.col.f1};--b:${C.col.bg}"><i></i><i></i><section><em>${st.chapter < 3 ? `챕터 ${st.chapter + 1}` : '숨은 챕터'}</em><h2>${[...C.name].map((c, i) => `<span style="--n:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</h2><p>${SUB[st.chapter] || ''}</p>${st.tw && MUTS[st.tw] ? `<div class="tw"><small>이번 챕터의 이변</small><b>${MUTS[st.tw].name}</b><span>${MUTS[st.tw].desc}</span></div>` : ''}</section></div>`, 'on', st.tw ? 3400 : 2500);
   const R = ROOMS[st.rtype], c = town ? '#6fcf6a' : st.rtype === 'boss' ? '#e4483a' : R?.col || '#f4c152', q = town ? ['shop', '#6fcf6a'] : st.rtype === 'boss' ? ['skull', '#ff6a5a'] : RI[st.rtype] || ['bag'];
   put(w, `<div class="strips" style="--e:${c}">${Array.from({ length: 9 }, (_, i) => `<i style="--n:${i}"></i>`).join('')}<b>${ic(q[0], q[1], 96)}</b></div>`, 'on', 950);
 }

@@ -252,7 +252,7 @@ export const ENEMIES = {
   penguin: { name: '미끄럼 펭귄', ai: 'charge', hp: 30, dmg: 9, spd: 44, r: 7, cost: 2 }, mush: { name: '서리 버섯', ai: 'ring', hp: 42, dmg: 8, spd: 14, r: 7, n: 6, bs: 60, cost: 2 },
   salam: { name: '불도마뱀', ai: 'shoot', hp: 44, dmg: 9, spd: 56, r: 7, n: 5, bs: 105, cost: 3 }, ash: { name: '잿더미 해골', ai: 'chase', hp: 40, dmg: 12, spd: 62, r: 7, cost: 2 },
   harpy: { name: '하피', ai: 'fly', hp: 44, dmg: 13, spd: 88, r: 7, shot: 1, bs: 150, cost: 3 }, prism: { name: '프리즘', ai: 'laser', hp: 56, dmg: 16, spd: 22, r: 7, cost: 3 },
-  drone: { name: '배송 드론', ai: 'drone', hp: 34, dmg: 13, spd: 60, r: 7, cost: 2 }, mimic: { name: '보물 상자?', ai: 'charge', hp: 120, dmg: 14, spd: 66, r: 9, cost: 4 },
+  drone: { name: '배송 드론', ai: 'drone', hp: 34, dmg: 13, spd: 60, r: 7, cost: 2 }, nest: { name: '둥지', ai: 'nest', hp: 105, dmg: 6, spd: 0, r: 12, cost: 4 }, thief: { name: '보물 도둑', ai: 'flee', hp: 62, dmg: 0, spd: 82, r: 7, cost: 2 }, mimic: { name: '보물 상자?', ai: 'charge', hp: 120, dmg: 14, spd: 66, r: 9, cost: 4 },
   witch: { name: '서리 마녀', boss: 1, hp: 1550, dmg: 14, spd: 44, r: 16 }, furnace: { name: '용광로 거신', boss: 1, hp: 3900, dmg: 18, spd: 30, r: 22 }, ceo: { name: '키오스크 사장', boss: 1, hp: 5400, dmg: 19, spd: 44, r: 20 },
   slime: { name: '얼음 슬라임', ai: 'chase', hp: 34, dmg: 8, spd: 40, r: 7, split: 'mini', cost: 2 }, mini: { name: '꼬마 슬라임', ai: 'chase', hp: 10, dmg: 5, spd: 58, r: 5, cost: 1 },
   bat: { name: '서리 박쥐', ai: 'fly', hp: 18, dmg: 7, spd: 72, r: 6, cost: 1 }, icearch: { name: '고드름 궁수', ai: 'shoot', hp: 28, dmg: 9, spd: 42, r: 7, n: 1, bs: 125, cost: 2 },
@@ -271,9 +271,39 @@ export const CHAPTERS = [
   { name: '모험가 마을', foes: [], bosses: [], hz: 'i', col: { bg: '#7ec8a0', f1: '#8fcf72', f2: '#84c468', w1: '#8a6a4a', w2: '#6a4c34', wt: '#f0d8a8' } },
 ];
 // 문에 걸리는 방 종류. fight가 있으면 전투를 하고, 설명의 보상을 받습니다
-export const STEPS = 12; // 챕터마다 고르는 방의 수
+export const STEPS = 7, LONG = 12; // 챕터마다 고르는 방의 수 (보통, 긴 모험)
+// 전투방의 목표. 문에 보상과 함께 표시됩니다
+export const GOALS = {
+  kill: { name: '소탕', text: '적을 모두 쓰러뜨리세요', col: '#ff8a7a', icon: 'swords' }, hold: { name: '점령', text: '빛나는 원 안에서 수호석을 깨우세요', col: '#ffe08a', icon: 'pillar' }, horde: { name: '버티기', text: '몰려오는 무리를 쓸어버리세요', col: '#ff9a4a', icon: 'spin' },
+  nest: { name: '둥지 파괴', text: '적이 나오는 둥지 3개를 부수세요', col: '#c88bff', icon: 'comet' }, cart: { name: '수레 호위', text: '수레 곁에 있으면 수레가 움직여요', col: '#7fd4f8', icon: 'coin' }, bounty: { name: '현상범', text: '왕관을 쓴 대장만 잡으면 끝나요', col: '#ffc53c', icon: 'crown' }, thief: { name: '도둑 추격', text: '달아나기 전에 도둑을 잡으세요', col: '#8dff9a', icon: 'boots' },
+};
+// 각성: 고를 때마다 1단계, 최대 3단계
+export const AWK = {
+  orbit: { name: '회전 칼날', icon: 'spin', col: '#cfe0ff', d: ['칼날 2개가 내 주위를 돌며 적을 베요', '칼날 3개, 더 아파요', '칼날 4개, 훨씬 아파요'] },
+  trail: { name: '불꽃 발자국', icon: 'flame', col: '#ff8a3c', d: ['달린 자리에 불길이 남아 적을 태워요', '불길이 더 넓고 오래 남아요', '불바다! 길이 온통 타올라요'] },
+  clone: { name: '잔상 폭탄', icon: 'swords', col: '#c79cff', d: ['회피하면 잔상이 남아 적을 꾀어낸 뒤 터져요', '폭발이 커져요', '폭발이 훨씬 커져요'] },
+  storm: { name: '폭풍 손끝', icon: 'bolts', col: '#ffe95c', d: ['기본 공격 6번째마다 번개가 4명에게 튀어요', '5번째마다 6명에게', '4번째마다 8명에게'] },
+  twin: { name: '쌍둥이 카드', icon: 'bag', col: '#8fc8ff', d: ['카드 4번째마다 공짜로 한 번 더 나가요', '3번째마다', '2번째마다'] },
+  giant: { name: '거인의 피', icon: 'fist', col: '#ffb45c', d: ['몸이 커지고 공격 범위, 공격력, 체력이 늘어요', '더 커져요', '거인이 돼요!'] },
+  spirit: { name: '원혼의 탄환', icon: 'ghost', col: '#b9a0ff', d: ['쓰러뜨린 적에게서 유도탄 2발이 튀어나와요', '3발', '4발'] },
+  blood: { name: '피의 계약', icon: 'blood', col: '#ff5a6e', d: ['마나가 모자라도 체력을 내고 카드를 써요', '대가가 줄고 카드 피해가 20% 늘어요', '대가가 더 줄고 카드 피해가 35% 늘어요'] },
+  vortex: { name: '소용돌이', icon: 'comet', col: '#9a8aff', d: ['카드를 쓴 자리에 적을 빨아들이는 소용돌이가 생겨요', '더 커지고 오래가요', '거대한 소용돌이'] },
+  frost: { name: '서리 심장', icon: 'shardi', col: '#8fe6ff', d: ['맞으면 주변을 얼리고 보호막을 얻어요 (4초마다)', '더 넓게, 3초마다', '아주 넓게, 2초마다'] },
+  dash: { name: '질주 본능', icon: 'dash', col: '#a8f0b0', d: ['빨라지고, 달리며 부딪힌 적을 날려 버려요', '더 빠르고 세게', '멈출 수 없어요'] },
+  midas: { name: '황금 손', icon: 'coin', col: '#ffd25c', d: ['동전을 주우면 황금 탄이 적에게 날아가요', '2발씩', '3발씩'] },
+  dice: { name: '운명의 주사위', icon: 'dice', col: '#ff9ad0', d: ['카드를 쓰면 28% 확률로 아무 카드나 하나 더 나가요', '41% 확률', '54% 확률'] },
+  meteor: { name: '별똥별', icon: 'meteor', col: '#ffb06a', d: ['3.4초마다 적에게 별똥별이 떨어져요', '더 자주, 2개씩', '쉴 새 없이, 3개씩'] },
+  charge: { name: '일격필살', icon: 'axe', col: '#ffd84a', d: ['공격을 잠깐 쉬면 다음 공격이 땅을 부숴요', '더 빨리 모이고 더 세요', '아주 빨리 모여요'] },
+  combo: { name: '피 냄새', icon: 'rage', col: '#ff6a4a', d: ['처치할수록 빨라지고 세져요 (최대 12번)', '최대 16번', '최대 20번'] },
+};
+export const RESO = {
+  whirl: { a: 'trail', b: 'vortex', name: '불회오리', desc: '소용돌이와 발자국이 활활 타올라요' }, blade: { a: 'orbit', b: 'giant', name: '거신의 칼날', desc: '칼날이 거대해져요' }, mirror: { a: 'clone', b: 'frost', name: '얼음 거울', desc: '잔상이 터지며 적을 얼려요' }, wrath: { a: 'storm', b: 'meteor', name: '천벌', desc: '별똥별이 벼락이 되어 주변으로 튀어요' },
+  greed: { a: 'spirit', b: 'midas', name: '황금 유령', desc: '유도탄이 2발 늘고 맞힐 때 돈을 훔쳐요' }, jackpot: { a: 'dice', b: 'twin', name: '잭팟', desc: '주사위 확률이 1.8배가 돼요' }, fury: { a: 'blood', b: 'combo', name: '피의 광기', desc: '체력이 60% 아래면 맞아도 연속 처치가 끊기지 않아요' }, comet: { a: 'dash', b: 'charge', name: '혜성 돌진', desc: '적을 들이받으면 일격이 바로 충전돼요' },
+};
+// 챕터마다 하나씩 걸리는 이변 (MUTS 중에서)
+export const TWIST = ['mana', 'giant', 'glassy', 'bounce', 'bombs', 'quick', 'rich', 'sale'];
 export const ROOMS = {
-  card: { name: '카드', desc: '전투 · 카드를 2번 골라요', col: '#7fb4ff', fight: 1 }, gold: { name: '금고', desc: '전투 · 돈을 많이 얻지만 상자를 조심', col: '#ffc53c', fight: 1 }, mod: { name: '무기고', desc: '전투 · 무기 개조 카드를 골라요', col: '#ff9a5a', fight: 1 },
+  awak: { name: '각성', desc: '전투 · 싸우는 방식을 바꾸는 힘을 골라요', col: '#ffe95c', fight: 1 }, card: { name: '카드', desc: '전투 · 카드를 2번 골라요', col: '#7fb4ff', fight: 1 }, gold: { name: '금고', desc: '전투 · 돈을 많이 얻지만 상자를 조심', col: '#ffc53c', fight: 1 }, mod: { name: '무기고', desc: '전투 · 무기 개조 카드를 골라요', col: '#ff9a5a', fight: 1 },
   elite: { name: '엘리트', desc: '강한 적 · 아티팩트를 골라요', col: '#ff5a6e', fight: 1 }, curse: { name: '저주', desc: '저주 하나를 받고, 아티팩트와 강화 카드를 얻어요', col: '#b07aff', fight: 1 },
   shop: { name: '키오스크', desc: '물건을 사고 동료를 부활시켜요', col: '#38d0b0' }, forge: { name: '대장간', desc: '카드를 강화하거나 두 장을 융합해요', col: '#ff8a4a' }, event: { name: '이벤트', desc: '무슨 일이 생길지 몰라요', col: '#c8a0ff' },
   casino: { name: '도박장', desc: '돈을 걸고 놀아요', col: '#ff6ab0' }, rest: { name: '휴식처', desc: '쉬거나, 단련하거나, 저주를 풀어요', col: '#8dff9a' }, puzzle: { name: '퍼즐', desc: '힘을 합쳐 보물을 열어요', col: '#5ad0ff' }, mini: { name: '놀이터', desc: '미니게임에서 이기면 돈을 더 받아요', col: '#ffe14a' },
@@ -316,7 +346,7 @@ export const EVENTS = {
 // 엘리트에게 붙는 특성, 방 도전 과제
 export const AFF = { iron: { name: '수호', col: '#8fc8ff', desc: '가끔 방패를 둘러 피해를 크게 줄여요' }, swift: { name: '질풍', col: '#a8f0b0', desc: '훨씬 빠르게 움직여요' }, blaze: { name: '화염', col: '#ff8a4a', desc: '지나간 자리에 불이 남아요' }, storm: { name: '번개', col: '#ffe95c', desc: '모두의 발밑에 번개를 떨어뜨려요' }, vamp: { name: '흡혈', col: '#ff6a8a', desc: '때릴 때마다 체력을 회복해요' }, split: { name: '분열', col: '#c8a0ff', desc: '쓰러지면 둘로 나뉘어요' }, call: { name: '부름', col: '#ffc27a', desc: '부하를 불러요' } };
 export const CHAL = { time: { name: '빠르게!', text: '시간 안에 모두 처치', unit: '초' }, clean: { name: '조심조심', text: '파티가 맞은 횟수', unit: '번까지' }, cards: { name: '카드 잔치', text: '카드 쓰기', unit: '장' }, react: { name: '속성 연계', text: '속성 연계 터뜨리기', unit: '번' }, keg: { name: '불장난', text: '폭발통으로 적 처치', unit: '마리' } };
-export const DIFF = { easy: { name: '쉬움', hp: .93, dmg: .7 }, normal: { name: '보통', hp: 1.26, dmg: 1.15 }, hard: { name: '어려움', hp: 1.64, dmg: 1.55, ff: .15 } };
+export const DIFF = { easy: { name: '쉬움', hp: .93, dmg: .7 }, normal: { name: '보통', hp: 1.26, dmg: 1.32 }, hard: { name: '어려움', hp: 1.62, dmg: 1.8, ff: .15 } };
 export const ASC = ['기본', '적 체력 +12%', '적 피해 +12%', '키오스크 가격 +20%', '엘리트가 더 자주 등장', '회복량 -20%', '보스 체력 +20%', '적 이동 속도 +10%', '얻는 돈 -20%', '저주 카드 1장을 갖고 시작', '보스가 더 빠르게 공격'];
 export const DAILY_DIFF = 'normal';
 // 시작 덱 3종 (2번째, 3번째는 직업 숙련도로 열림)

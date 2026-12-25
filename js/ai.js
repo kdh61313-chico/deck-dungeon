@@ -19,7 +19,7 @@ export class AI {
       if (e.hp <= 0) continue; const st = e.st;
       if (!e.boss) { // 벽에 끼거나 오래 숨어 있으면 가까운 빈 곳으로 옮겨 방이 안 끝나는 일을 막음
         if (e.hp !== e.lhp) { e.lhp = e.hp; e.lt = this.time; } const inWall = ENEMIES[e.k].ai !== 'fly' && solid(room, e.x, e.y);
-        if (inWall || this.time - e.lt > 25) { const [x, y] = this.spot(60); e.x = x; e.y = y; e.lt = this.time; this.f('burst', x | 0, y | 0, '#ffffff', 6); }
+        if ((inWall || this.time - e.lt > 25) && e.k !== 'nest') { const [x, y] = this.spot(60); e.x = x; e.y = y; e.lt = this.time; this.f('burst', x | 0, y | 0, '#ffffff', 6); }
       }
       if (st.burn > 0) { e.bt = (e.bt || 0) + dt; if (e.bt > .5) { e.bt = 0; e.hp -= 3 + this.chapter * 2; this.f('n', e.x | 0, e.y - e.r - 4 | 0, 3 + this.chapter * 2, 'fire'); if (e.hp <= 0) { this.kill(e, e.burnP, {}); continue; } } }
       for (const k in st) if (st[k] > 0) st[k] -= dt;
@@ -31,7 +31,7 @@ export class AI {
       if (st.root > 0) { e.vx = e.vy = 0; }
       const sp = (this.asc >= 7 ? 1.1 : 1) * (this.cu('haste') ? 1.15 : 1) * (this.mu('giant') && !e.boss ? .75 : 1) * (this.mu('quick') ? 1.25 : 1) * (e.af?.includes('swift') ? 1.4 : 1); if (e.fly || ENEMIES[e.k].ai === 'fly') { e.x = clamp(e.x + e.vx * d2 * sp, 20, PW - 20); e.y = clamp(e.y + e.vy * d2 * sp, 20, PH - 20); } else if (e.vx || e.vy) e.bump = moveIn(room, e, e.vx * d2 * sp, e.vy * d2 * sp, Math.min(e.r, 7));
       if (!e.boss) for (const q of this.enemies) if (q !== e && !q.boss) { const dx = e.x - q.x, dy = e.y - q.y, d = Math.hypot(dx, dy), m = (e.r + q.r) * .85; if (d < m && d > .01) moveIn(room, e, dx / d * (m - d) * .3, dy / d * (m - d) * .3, Math.min(e.r, 7)); }
-      const ai = ENEMIES[e.k].ai; if (ai !== 'bomb' && ai !== 'slam') for (const p of this.live()) if (D(p, e) < e.r + 5) this.hurt(p, e.dmg * (e.s === 2 || e.boss ? 1 : .8), e);
+      const ai = ENEMIES[e.k].ai; if (ai !== 'bomb' && ai !== 'slam' && ai !== 'flee') for (const p of this.live()) if (D(p, e) < e.r + 5) this.hurt(p, e.dmg * (e.s === 2 || e.boss ? 1 : .8), e);
     }
   }
   chase(e, t, s) { // 벽과 함정을 돌아가는 길 찾기
@@ -43,6 +43,8 @@ export class AI {
   act(e, dt, t) {
     const c = ENEMIES[e.k], d = D(e, t), los = () => losClear(this.room(), e.x, e.y, t.x, t.y), room = this.room(); e.t += dt; e.cd -= dt; e.wind = 0; const S = c.spd;
     switch (c.ai) {
+      case 'nest': e.vx = e.vy = 0; if (e.cd <= 0) { e.cd = 3.2; e.s = 0; if (this.enemies.length < 22) { this.f('burst', e.x | 0, e.y | 0, '#c88bff', 8); this.spawn(pick(CHAPTERS[this.chapter].foes.filter(k => ENEMIES[k].cost <= 2)), clamp(e.x + rnd(20, -20), 24, PW - 24), e.y + 14, .3, 'weak'); } } else if (e.cd < .5) e.wind = 1; break;
+      case 'flee': { let a = ANG(t, e) + Math.sin(e.t * 1.7 + e.id) * .7; const x = e.x + Math.cos(a) * 34, y = e.y + Math.sin(a) * 34; if (x < 34 || x > PW - 34 || y < 34 || y > PH - 34 || e.bump) { if (!e.tn || e.tn < this.time) { e.tn = this.time + .7; e.ta = Math.atan2(CY - e.y, CX - e.x) + rnd(1.1, -1.1); } } if (e.tn > this.time) a = e.ta; const k = d < 120 ? 1 : .55; e.vx = Math.cos(a) * S * k; e.vy = Math.sin(a) * S * k; this.edge(e); if (d < 20 && t.gold > 4 && (e.stl || 0) < this.time) { e.stl = this.time + 2; t.gold -= 3; t.priv = 1; this.f('n', t.x | 0, t.y - 16 | 0, -3, 'g'); } break; }
       case 'chase': this.chase(e, t, S * (1 + .3 * Math.sin(e.t * 5))); if (c.trail && e.cd <= 0) { e.cd = 1.4; this.zones.push({ id: this.id(), look: 'lava', x: e.x, y: e.y, r: 11, t: 2.6, dur: 2.6, tick: .4, acc: 0, dmg: e.dmg * .6, foe: 1 }); } break;
       case 'fly': { const a = ANG(e, t) + Math.sin(e.t * 2.6 + e.id) * 1.1; e.vx = Math.cos(a) * S; e.vy = Math.sin(a) * S; if (c.shot && e.cd <= 0 && d < 180) { e.cd = 2.6; this.fire(e, ANG(e, t), c.bs); } break; }
       case 'shoot':

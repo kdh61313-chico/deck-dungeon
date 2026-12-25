@@ -1,30 +1,32 @@
 // 방 진행, 문 고르기, 키오스크, 대장간, 도박장, 이벤트, 퍼즐, 미니게임
-import { CLASSES, PATHS, CARDS, MODS, GEAR, ARTS, CONS, ENEMIES, CHAPTERS, ROOMS, STEPS, CURSES, MUTS, EVENTS, PRICE, DIFF, SETS, setOf, canFuse, kioskPrice } from './data.js';
+import { CLASSES, PATHS, CARDS, MODS, GEAR, ARTS, CONS, ENEMIES, CHAPTERS, ROOMS, STEPS, LONG, TWIST, GOALS, CURSES, MUTS, EVENTS, PRICE, DIFF, SETS, setOf, canFuse, kioskPrice } from './data.js';
 import { T, W, H, PW, PH, CX, CY, TOWN, tileAt, doorSpot, buildRoom, rnd, ri, pick, shuffle, clamp } from './map.js';
 const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const GATE = { n: [CX, 12], w: [12, CY], e: [PW - 12, CY], s: [CX, PH - 12] };
-const CALM = ['shop', 'forge', 'event', 'casino', 'rest', 'puzzle', 'mini'], WAR = ['card', 'gold', 'mod', 'elite', 'curse'];
+const CALM = ['shop', 'forge', 'event', 'casino', 'rest', 'puzzle', 'mini'], WAR = ['card', 'gold', 'mod', 'elite', 'curse', 'awak'];
 
 export class World {
   start(mode, diff, asc, o = {}) {
-    Object.assign(this, { mode, diff, asc: asc | 0, phase: 'play', chapter: 0, zone: 0, path: [], trail: [], curses: [], mut: (o.mut || []).filter(k => MUTS[k]), day: o.day || '', gem: 0, ug: 0, revives: 0, shards: [], over: null, won: false, endT: 0, stats: { rooms: 0, bosses: 0, time: 0, wave: 0 }, secretStep: 2 + ri(STEPS - 3), seenEv: [] }); this.pickBoss();
+    this.steps = o.long ? LONG : STEPS; this.goals = []; this.tw = ''; Object.assign(this, { mode, diff, asc: asc | 0, phase: 'play', chapter: 0, zone: 0, path: [], trail: [], curses: [], mut: (o.mut || []).filter(k => MUTS[k]), day: o.day || '', gem: 0, ug: 0, revives: 0, shards: [], over: null, won: false, endT: 0, stats: { rooms: 0, bosses: 0, time: 0, wave: 0 }, secretStep: 2 + ri(this.steps - 3), seenEv: [] }); this.pickBoss();
     if (this.mu('curse')) { this.addCurse(); this.addCurse(); }
     for (const p of this.players) {
       p.ready = false; this.initP(p); p.gold = 40; p.cnt = {};
       if (this.mu('gift')) this.gainArt(p); if (this.mu('fuse')) { const c = shuffle(this.poolCards(p)).slice(0, 2); p.deck.push({ id: c.join('+'), lv: 0 }); this.redeal(p); }
     }
+    for (const p of this.players) this.queueAw(p, '첫 각성'); if (mode !== 'endless') this.newTwist();
     if (mode === 'endless') { for (const p of this.players) { p.gold = 80; this.queueCard(p); this.queueCard(p); } this.goRoom('arena', { stay: 1 }); } else this.goRoom('start', { stay: 1 });
   }
   pickBoss() { this.boss = pick(CHAPTERS[this.chapter].bosses); }
   cu(k) { return this.curses.includes(k); }
-  mu(k) { return this.mut.includes(k); }
+  mu(k) { return this.tw === k || this.mut.includes(k); }
+  newTwist() { this.tw = pick(TWIST.filter(k => k !== this.tw && !this.mut.includes(k) && (k !== 'glassy' || this.on().length > 1))); for (const p of this.players) p.priv = 1; }
   inc(p, k, n = 1) { p.cnt ||= {}; p.cnt[k] = (p.cnt[k] || 0) + n; }
   addCurse() { const k = pick(Object.keys(CURSES).filter(k => !this.cu(k))); if (!k) return; this.curses.push(k); this.say(`저주에 걸렸어요: ${CURSES[k].name} (${CURSES[k].desc}). 대신 돈과 룬석이 25% 늘어나요!`); this.dirty(); return k; }
-  addGem(n) { this.gem += n * (1 + .25 * this.curses.length) * (1 + .25 * this.chapter); this.dirty(); }
+  addGem(n) { this.gem += n * (this.mode !== 'endless' && this.steps < LONG ? 1.6 : 1) * (1 + .25 * this.curses.length) * (1 + .25 * this.chapter); this.dirty(); }
   priceMul(p) { return (this.asc >= 3 ? 1.2 : 1) * (this.cu('tax') ? 1.3 : 1) * (this.mu('sale') ? .5 : 1) * (1 - Math.min(.5, p.s.deal)) * (p.pet === 'bot' ? .95 : 1); }
   revMul(p) { return this.priceMul(p) * (this.on().some(q => q.pet === 'boo') ? .85 : 1); }
   // ---------- 마을 (대기실) ----------
-  toLobby() { this.phase = 'lobby'; this.over = null; this.curses = []; this.mut = []; this.mode = 'story'; this.players = this.players.filter(p => p.on); for (const p of this.players) { p.ready = false; this.initP(p); } this.enterTown(); }
+  toLobby() { this.phase = 'lobby'; this.over = null; this.curses = []; this.mut = []; this.tw = ''; this.goal = null; this.mode = 'story'; this.players = this.players.filter(p => p.on); for (const p of this.players) { p.ready = false; this.initP(p); } this.enterTown(); }
   enterTown() {
     this.clearEnts(); this.chapter = 4; this.rooms = [{ g: buildRoom([], 'town', 'i'), kind: 'town', done: true, lock: true, doors: {}, exits: [] }]; this.cur = 0; this.hint = '';
     for (const [k, x, y, lb] of TOWN) this.prop(k, x, y, { lb });
@@ -35,27 +37,27 @@ export class World {
   // ---------- 방 ----------
   // o.stay: 단계를 올리지 않음(시작, 이어하기), o.exits: 숨겨진 방에서 원래 문을 이어받음
   goRoom(type, o = {}) {
-    if (!o.stay) { if (type === 'deep' || type === 'void') { (this.trail ||= []).push({ boss: this.boss, path: this.path }); this.chapter++; this.zone = 0; this.path = []; this.secretStep = 2 + ri(STEPS - 3); this.pickBoss(); } else if (type !== 'secret') this.zone++; }
+    if (!o.stay) { if (type === 'deep' || type === 'void') { (this.trail ||= []).push({ boss: this.boss, path: this.path }); this.chapter++; this.newTwist(); this.zone = 0; this.path = []; this.secretStep = 2 + ri(this.steps - 3); this.pickBoss(); } else if (type !== 'secret') this.zone++; }
     if (type === 'deep') type = 'start'; if (type === 'void') type = 'boss';
     this.rtype = type; this.phase = 'play'; for (const p of this.on()) { p.priv = 1; if (type === 'start' && !p.dead) this.heal(p, p.mhp * .35); }
     if (type === 'shop' || type === 'start' || type === 'camp' || type === 'arena') for (const p of this.players) this.rollKiosk(p);
     if (!o.quiet) this.autosave = this.save();
     const kind = ROOMS[type]?.fight ? 'fight' : { event: 'event', mini: 'mini', puzzle: 'puzzle', boss: 'boss', secret: 'secret', arena: 'arena' }[type] || 'start', hz = CHAPTERS[this.chapter].hz;
     const exits = o.exits || (type === 'arena' ? [] : this.makeExits(type)), crack = kind === 'fight' && this.zone === this.secretStep && !this.shards.includes(this.chapter) && this.mode !== 'endless';
-    this.room1 = { type, kind, exits, done: kind !== 'fight' && kind !== 'boss' && kind !== 'mini' && kind !== 'puzzle', g: buildRoom(exits.map(e => e[0]), type === 'arena' ? 'fight' : kind, hz, crack && 's'), crack: crack ? 's' : null, doors: {} };
+    this.room1 = { type, kind, exits, goal: kind === 'fight' ? o.goal || this.goalFor(type) : '', done: kind !== 'fight' && kind !== 'boss' && kind !== 'mini' && kind !== 'puzzle', g: buildRoom(exits.map(e => e[0]), type === 'arena' ? 'fight' : kind, hz, crack && 's'), crack: crack ? 's' : null, doors: {} };
     this.rooms = [this.room1]; this.cur = 0; if (type !== 'secret' && type !== 'arena') this.path.push(type); this.enterRoom(this.room1);
-    if (type !== 'arena') this.f('zone', this.chapter, type === 'start' ? '모험의 시작' : ROOMS[type].name, type);
+    if (type !== 'arena') this.f('zone', this.chapter, type === 'start' ? '모험의 시작' : ROOMS[type].name, type, this.goal?.k || (kind === 'fight' ? 'kill' : ''));
   }
   // 다음에 고를 문 3개. 쉬는 방 다음에는 전투만, 전투 다음에는 둘을 섞습니다
   makeExits(type) {
     const z = this.zone; if (type === 'boss') return this.chapter < 2 ? [['w', 'home'], ['n', 'deep']] : this.chapter === 2 && this.shards.length >= 3 ? [['w', 'home'], ['n', 'void']] : [];
-    if (z === STEPS) return [['n', 'camp']]; if (z > STEPS) return [['n', 'boss']];
+    if (z === this.steps) return [['n', 'camp']]; if (z > this.steps) return [['n', 'boss']];
     const calmNow = CALM.includes(type) || type === 'start', used = this.path.slice(-4), war = shuffle(WAR.filter(k => (k !== type || Math.random() < .3) && (k !== 'elite' || z > 1) && (k !== 'curse' || (z > 2 && this.curses.length < 6)))), calm = shuffle(CALM.filter(k => !used.includes(k)));
-    let o = calmNow ? war.slice(0, 3) : [war[0], calm[0], Math.random() < .5 ? calm[1] : war[1]]; if (!calmNow && z % 4 === 0 && z < STEPS - 1 && !o.includes('shop')) o[1] = 'shop'; if (this.asc >= 4 && z > 1 && !o.includes('elite')) o[0] = 'elite';
-    o = shuffle([...new Set(o.filter(Boolean))]); return ['w', 'n', 'e'].slice(0, 3).map((d, i) => o[i] && [d, o[i]]).filter(Boolean);
+    let o = calmNow ? war.slice(0, 3) : [war[0], calm[0], Math.random() < .5 ? calm[1] : war[1]]; if (!calmNow && z % 4 === 0 && z < this.steps - 1 && !o.includes('shop')) o[1] = 'shop'; if (this.asc >= 4 && z > 1 && !o.includes('elite')) o[0] = 'elite';
+    o = shuffle([...new Set(o.filter(Boolean))]); if (z % 3 === 2 && !o.includes('awak') && type !== 'awak') o[ri(o.length)] = 'awak'; const seen = [], goal = k => { if (!ROOMS[k].fight) return ''; let g = this.goalFor(k); for (let i = 0; i < 8 && seen.includes(g) && g !== 'kill'; i++) g = this.goalFor(k); seen.push(g); return g; }; return ['w', 'n', 'e'].map((d, i) => o[i] && [d, o[i], goal(o[i])]).filter(Boolean);
   }
   openGates(r) {
-    r.lock = false; for (const [d, type] of r.exits) this.prop('gate', ...GATE[d], { d, type, lb: ROOMS[type].name });
+    r.lock = false; for (const [d, type, goal] of r.exits) this.prop('gate', ...GATE[d], { d, type, goal, lb: ROOMS[type].name });
     if (r.exits.length && this.players.some(p => p.on && p.dead) && !this.props.some(q => q.k === 'kiosk')) { this.prop('kiosk', CX, CY - 24, { st: 1, lb: '긴급 출동 키오스크' }); this.f('burst', CX, CY - 24, '#38d0b0', 20); this.f('snd', 'buy'); }
     this.goT = 0; this.dirty();
   }
@@ -78,15 +80,15 @@ export class World {
   }
   beginFight(r) {
     r.lock = true; r.active = true; this.wv = 0; this.hzT = 4; this.spawnT = .7; for (const p of this.live()) if (p.s.ward) this.shieldUp(p, p.s.ward);
-    if (r.kind === 'boss') { this.waves = 1; this.f('boss', this.boss); } else this.waves = r.kind === 'arena' ? 2 : (r.type === 'elite' ? 2 : 3) + (this.chapter > 0 ? 1 : 0);
-    if (r.kind === 'arena') { this.objs = []; this.placeObjs(); } this.pickChal(r); if (r.type === 'curse' && !r.cursed) { r.cursed = 1; this.addCurse(); }
+    if (r.kind === 'boss') { this.waves = 1; this.f('boss', this.boss); } else this.waves = r.kind === 'arena' ? 2 : (r.type === 'elite' ? 1 : 2) + (this.chapter > 0 ? 1 : 0) + (this.steps > STEPS ? 1 : 0);
+    if (r.kind === 'arena') { this.objs = []; this.placeObjs(); } this.startGoal(r); if (!this.goal) this.pickChal(r); if (r.type === 'curse' && !r.cursed) { r.cursed = 1; this.addCurse(); }
   }
   spot(min = 95) {
     const g = this.room().g; let best = null;
     for (let i = 0; i < 60; i++) { const x = rnd(PW - 40, 40), y = rnd(PH - 40, 40), c = tileAt(g, x, y); if (c !== '.' && c !== 'i') continue; if (tileAt(g, x - 8, y - 8) === '#' || tileAt(g, x + 8, y + 8) === '#' || tileAt(g, x + 8, y - 8) === '#' || tileAt(g, x - 8, y + 8) === '#') continue; best = [x, y]; if (this.live().every(p => Math.hypot(p.x - x, p.y - y) > min)) break; }
     return best || [CX, CY];
   }
-  dep() { return Math.min(3, this.zone / 4); }
+  dep() { return Math.min(3, this.zone / this.steps * 3); }
   spawnWave(r) {
     const n = Math.max(1, this.on().length), ch = CHAPTERS[this.chapter], w = this.stats.wave;
     if (r.kind === 'boss' || (r.kind === 'arena' && w % 5 === 0 && this.wv === 0)) { this.spawn(r.kind === 'boss' ? this.boss : pick(ch.bosses), CX, CY - 50, .1); return; }
@@ -100,14 +102,14 @@ export class World {
   spawn(k, x, y, delay = 0, elite) {
     const d = ENEMIES[k], n = Math.max(1, this.on().length), w = this.stats.wave, G = this.mu('giant') && !d.boss;
     let hp = d.hp * DIFF[this.diff].hp * (this.asc >= 1 ? 1.12 : 1) * (1 + this.dep() * .1) * (1 + w * .06 + w ** 2 * .006) * (this.cu('tough') ? 1.2 : 1) * (G ? 1.7 : 1);
-    hp *= (d.boss ? this.mode === 'endless' ? [.92, 1.25, 1.45, 1.35] : [1.15, 1.8, 2.3, 2.3] : this.mode === 'endless' ? [1, 1.45, 1.95, 1.9] : [1.05, 1.6, 2.2, 2.2])[this.chapter] ?? 1; hp *= d.boss ? (n < 2 ? .66 : .45 + .55 * n) * (this.asc >= 6 ? 1.2 : 1) : n < 2 ? .88 : .75 + .25 * n; const af = elite ? this.affixes() : null, duel = elite && this.room().duel; if (duel && af.length < 2) af.push(pick(['swift', 'storm', 'vamp', 'blaze'].filter(k => k !== af[0]))); if (elite) hp *= elite === 'raid' ? 2.6 : 4; elite = !!elite; if (af?.includes('split')) hp *= .8;
-    const mk = () => { this.enemies.push({ id: this.id(), k, x, y, vx: 0, vy: 0, kx: 0, ky: 0, hp, mhp: hp, r: d.r + (elite ? 3 : 0) + (G ? 2 : 0), dmg: d.dmg * (elite ? 1.25 : 1) * (1 + w * .035), boss: d.boss, elite, ...(af ? { af, duel } : {}), cd: rnd(1.8, .8), st: {}, t: 0, s: 0 }); this.f('burst', x | 0, y | 0, '#ffffff', 8); };
+    hp *= (d.boss ? this.mode === 'endless' ? [.92, 1.25, 1.45, 1.35] : [1.15, 1.8, 2.3, 2.3] : this.mode === 'endless' ? [1, 1.45, 1.95, 1.9] : [1.05, 1.6, 2.2, 2.2])[this.chapter] ?? 1; hp *= d.boss ? (n < 2 ? .66 : .45 + .55 * n) * (this.asc >= 6 ? 1.2 : 1) : n < 2 ? .88 : .75 + .25 * n; const af = elite && elite !== 'weak' ? this.affixes() : null, duel = elite && this.room().duel; if (duel && af.length < 2) af.push(pick(['swift', 'storm', 'vamp', 'blaze'].filter(k => k !== af[0]))); const cap = elite === 'cap', weak = elite === 'weak'; if (weak) { elite = false; hp *= .6; } if (elite) hp *= elite === 'raid' ? 2.6 : cap ? 4.6 : 4; elite = !!elite; if (af?.includes('split')) hp *= .8;
+    const mk = () => { this.enemies.push({ id: this.id(), k, x, y, vx: 0, vy: 0, kx: 0, ky: 0, hp, mhp: hp, r: d.r + (elite ? 3 : 0) + (G ? 2 : 0), dmg: d.dmg * (elite ? 1.25 : 1) * (1 + w * .035), boss: d.boss, elite, cap, ...(af ? { af, duel } : {}), cd: rnd(1.8, .8), st: {}, t: 0, s: 0 }); this.f('burst', x | 0, y | 0, '#ffffff', 8); };
     if (delay) { this.pendSpawn = (this.pendSpawn || 0) + 1; this.f('spawn', x | 0, y | 0, Math.round(delay * 100)); this.after(delay, () => { this.pendSpawn--; mk(); }); } else mk();
   }
   tickWorld(dt) {
     const r = this.room(); if (this.endT > 0 && (this.endT -= dt) <= 0) return this.finish(true);
     if (r.active) {
-      if (this.spawnT > 0) { if ((this.spawnT -= dt) <= 0) { this.pendSpawn = 0; this.spawnWave(r); this.wv++; } }
+      if (this.goal) this.tickGoal(dt, r); else if (this.spawnT > 0) { if ((this.spawnT -= dt) <= 0) { this.pendSpawn = 0; this.spawnWave(r); this.wv++; } }
       else if (!this.enemies.length && !this.pendSpawn) { if (this.wv < this.waves) this.spawnT = .8; else this.clearRoom(r); }
       if (this.enemies.length && (this.hzT -= dt) <= 0) { // 챕터별 지형 위험
         this.hzT = rnd(5, 3); const p = pick(this.live()); if (p && this.chapter < 2) this.strikes.push({ id: this.id(), x: p.x + rnd(40, -40), y: p.y + rnd(40, -40), r: this.chapter ? 28 : 20, t: 1.1, dur: 1.1, dmg: 9 + this.chapter * 4, foe: 1, elem: this.chapter ? 'fire' : 'ice' });
@@ -124,16 +126,16 @@ export class World {
     if (this.waiting()) { if (!H0 || own) this.hint = '🚪 친구가 보상을 고르고 있어요'; this.goT = 0; return; }
     const all = best.st === ps.length, most = best.st * 2 > ps.length, left = 4 - this.goT; this.goT = all || most ? (this.goT || 0) + dt : 0;
     if (!H0 || own) this.hint = all ? '' : most ? `🚪 ${ROOMS[best.type].name}(으)로 ${Math.ceil(left)}초 뒤 이동해요` : `🚪 같은 문 앞에 모이세요 (${best.st}/${ps.length})`;
-    if ((all && this.goT > .4) || this.goT > 4) { this.goT = 0; this.leaveBy(best.type, r); }
+    if ((all && this.goT > .4) || this.goT > 4) { this.goT = 0; this.leaveBy(best.type, r, best.goal); }
   }
-  leaveBy(type, r) { if (type === 'home') { this.home = 1; return this.finish(!!this.won); } this.goRoom(type, type === 'secret' ? { exits: r.exits } : {}); }
+  leaveBy(type, r, goal) { if (type === 'home') { this.home = 1; return this.finish(!!this.won); } this.goRoom(type, type === 'secret' ? { exits: r.exits } : { goal }); }
   waiting() { return this.on().some(p => p.pend.length); }
   clearRoom(r) {
-    this.endCh(); this.uc = null; r.active = false; r.lock = false; r.done = true; this.stats.rooms++; this.bullets = []; this.strikes = this.strikes.filter(s => !s.foe); this.zones = this.zones.filter(z => !z.foe); this.pickups.forEach(u => { if (!u.still) u.pull = 1; });
+    this.endCh(); this.goal = null; this.uc = null; r.active = false; r.lock = false; r.done = true; this.stats.rooms++; this.bullets = []; this.strikes = this.strikes.filter(s => !s.foe); this.zones = this.zones.filter(z => !z.foe); this.pickups.forEach(u => { if (!u.still) u.pull = 1; });
     const boss = r.kind === 'boss' || (r.kind === 'arena' && this.stats.wave % 5 === 0), t = r.type, g = boss ? 70 + this.chapter * 25 : (t === 'gold' ? 34 : 13) + this.chapter * 5; this.addGem(boss ? 10 : t === 'elite' ? 3 : t === 'curse' ? 4 : 1.5);
     for (const p of this.on()) {
       this.addGold(p, g + p.s.roomgold); if (p.s.roomheal) this.heal(p, p.s.roomheal); this.heal(p, p.mhp * .05); this.inc(p, 'rooms'); if (t === 'elite') this.inc(p, 'elite'); if (t === 'curse') this.inc(p, 'curse'); if (boss) { this.inc(p, 'boss'); this.inc(p, 'b_' + this.boss); }
-      if (t === 'mod') this.queueMod(p); if (!boss) this.queueCard(p, { up: t === 'curse' || t === 'card' }); if (t === 'card') this.queueCard(p); if (t === 'elite' || t === 'curse' || boss) this.queueArt(p);
+      if (t === 'mod') this.queueMod(p); if (t === 'awak') this.queueAw(p); else if (!boss) this.queueCard(p, { up: t === 'curse' || t === 'card' }); if (t === 'card') this.queueCard(p); if (t === 'elite' || t === 'curse' || boss) this.queueArt(p);
     }
     this.f('clear', boss ? 1 : 0);
     if (r.kind === 'arena') { this.prop('portal', CX + 90, CY, { lb: '다음 웨이브' }); const w = this.stats.wave; if (w % 5 === 0) this.bossReward(); if (w % 2 === 0) this.on().forEach(p => this.rollKiosk(p)); if (w % 5 === 0) { this.chapter = (this.chapter + 1) % 4; r.g = buildRoom([], 'fight', CHAPTERS[this.chapter].hz); for (const p of this.players) { p.x = CX + (p.i - 1.5) * 14; p.y = CY + 30; } } }
@@ -143,7 +145,7 @@ export class World {
   }
   bossReward() {
     this.stats.bosses++;
-    for (const p of this.on()) { if (!p.path) p.pend.unshift(this.advPrompt(p)); else if (!p.deck.some(c => c.id === PATHS[p.path].ult)) { p.deck.push({ id: PATHS[p.path].ult, lv: 0 }); this.redeal(p); this.to(p, { t: 'toast', text: `궁극 카드 획득: ${CARDS[PATHS[p.path].ult].name}` }); } p.priv = 1; }
+    for (const p of this.on()) { this.queueAw(p, '보스의 힘: 각성'); if (!p.path) p.pend.unshift(this.advPrompt(p)); else if (!p.deck.some(c => c.id === PATHS[p.path].ult)) { p.deck.push({ id: PATHS[p.path].ult, lv: 0 }); this.redeal(p); this.to(p, { t: 'toast', text: `궁극 카드 획득: ${CARDS[PATHS[p.path].ult].name}` }); } p.priv = 1; }
   }
   // ---------- 선택 창 ----------
   has(p, k, id, o) { return !o.lock || p.unlocks.includes(k + ':' + id); }
@@ -168,6 +170,7 @@ export class World {
     else if (o.c) { p.deck.push({ id: o.c, lv: o.lv || 0 }); this.redeal(p); }
     else if (o.m) { p.mods.push({ id: o.m, on: p.mods.filter(m => m.on).length < GEAR[p.gear.w].slots }); this.calc(p); }
     else if (o.a) this.addArt(p, o.a);
+    else if (o.w) this.addAw(p, o.w);
     else if (o.path) { p.path = o.path; p.deck.push({ id: PATHS[o.path].cards[0], lv: 0 }); this.calc(p); this.redeal(p); this.say(`${p.name} 님이 ${PATHS[o.path].name}(으)로 전직했어요!`); this.f('ring', p.x | 0, p.y | 0, 50, '#ffe95c'); this.f('snd', 'win'); }
     else if (o.op) this.eventOp(p, o.op, q);
     this.dirty();
