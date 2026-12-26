@@ -23,13 +23,15 @@ export function moveIn(room, o, dx, dy, r) {
   }
   return hit;
 }
+// 컨베이어 벨트: 위쪽 절반은 오른쪽으로, 아래쪽 절반은 왼쪽으로 흐름
+export const beltDir = y => y < CY ? 1 : -1;
 // 플레이어 이동 한 단계 (참가자 쪽 예측과 호스트가 공유)
 export function stepPlayer(room, o, mx, my, spd, dt, noslip) {
   const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
-  const ice = !noslip && tileAt(room.g, o.x, o.y + 4) === 'i';
+  const c = noslip ? '' : tileAt(room.g, o.x, o.y + 4), ice = c === 'i'; if (c === 'm') spd *= .62;
   const k = 1 - Math.exp(-(ice ? 2.2 : 18) * dt);
   o.vx += (mx * spd - o.vx) * k; o.vy += (my * spd - o.vy) * k;
-  moveIn(room, o, o.vx * dt, o.vy * dt, 5);
+  moveIn(room, o, o.vx * dt, o.vy * dt, 5); if (c === 'v') moveIn(room, o, beltDir(o.y) * 46 * dt, 0, 5);
 }
 export function losClear(room, x1, y1, x2, y2) {
   const d = Math.hypot(x2 - x1, y2 - y1), n = Math.ceil(d / 8);
@@ -52,12 +54,13 @@ export function buildRoom(doors, kind, hz, crack) {
     if (tpl === 5) { box(6, 3, 1, 1, '#'); box(9, 5, 1, 1, '#'); box(12, 3, 1, 1, '#'); } if (tpl === 6) { box(4, 6, 4, 1, '#'); box(12, 4, 1, 3, '#'); } if (tpl === 7) { box(7, 3, 3, 1, '#'); box(7, 6, 3, 1, '#'); } if (tpl === 8) { box(3, 3, 3, 2, '#'); box(10, 5, 2, 2, '#'); }
     const blobs = 1 + ri(2);
     for (let b = 0; b < blobs; b++) {
-      const bx = 3 + ri(10), by = 2 + ri(4), bw = 2 + ri(4), bh = 1 + ri(3);
+      const bx = 3 + ri(10), by = 2 + ri(4), bw = hz === 'v' ? 6 + ri(6) : 2 + ri(4), bh = hz === 'v' ? 2 : 1 + ri(3);
       for (let i = 0; i < bw; i++) for (let j = 0; j < bh; j++) { const x = bx + i, y = by + j; if (x < W / 2 - 2 && y < H / 2 - 2 && g[y * W + x] === '.') put(x, y, hz); }
     }
   }
   if (kind === 'boss' && hz === 'i') for (let y = 5; y < H - 5; y++) for (let x = 7; x < W - 7; x++) if (Math.hypot((x - W / 2) / 1.6, y - H / 2) < 4) g[y * W + x] = 'i';
-  if (kind === 'boss' && hz !== 'i') for (const [x, y] of [[3, 3], [W - 5, 3], [3, H - 5], [W - 5, H - 5]]) for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) set(x + i, y + j, hz);
+  if (kind === 'boss' && hz === 'v') for (let x = 3; x < W - 3; x++) for (const y of [4, 5, H - 6, H - 5]) set(x, y, 'v');
+  if (kind === 'boss' && hz !== 'i' && hz !== 'v') for (const [x, y] of [[3, 3], [W - 5, 3], [3, H - 5], [W - 5, H - 5]]) for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) set(x + i, y + j, hz);
   const mx = W / 2 - 1, my = H / 2 - 1, door = (d, c) => { for (let i = 0; i < 2; i++) { if (d === 'n') g[mx + i] = c; if (d === 's') g[(H - 1) * W + mx + i] = c; if (d === 'w') g[(my + i) * W] = c; if (d === 'e') g[(my + i) * W + W - 1] = c; } };
   for (const d of doors) door(d, 'd'); if (crack) door(crack, 'c');
   return g.join('');

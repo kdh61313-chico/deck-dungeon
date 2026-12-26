@@ -8,6 +8,7 @@ import { Party } from './party.js';
 import { Goals } from './goals.js';
 import { Awaken } from './awaken.js';
 import { Rival } from './rival.js';
+import { Wild } from './wild.js';
 
 export class Game {
   constructor(o = {}) {
@@ -16,6 +17,7 @@ export class Game {
   }
   id() { return this.nid++; }
   dirty() { this.sv++; }
+  get bi() { return this.bio?.[this.chapter] ?? this.chapter; } // 지금 있는 지역
   clearEnts() { Object.assign(this, { enemies: [], bullets: [], zones: [], strikes: [], traps: [], pickups: [], summons: [], timers: [], props: [], plat: null, mg: null, pz: null, dg: null, rc: null, objs: [], uc: null, ch: null, goal: null, pendSpawn: 0, spawnT: 0 }); }
   room() { return this.rooms[this.cur] || { g: '.'.repeat(680), lock: false, kind: 'start', doors: {} }; }
   P(pid) { return this.players.find(p => p.pid === pid); }
@@ -169,6 +171,7 @@ export class Game {
     const c = tileAt(this.room().g, p.x, p.y + 4);
     if (c === '.' ) { if (!this.strikes.length || p.safeT < this.time) { p.sx = p.x; p.sy = p.y; } }
     if (c === 'l' && !p.s.nolava) { p.lavT = (p.lavT || 0) - dt; if (p.lavT <= 0) { p.lavT = .5; this.hurt(p, 7 + this.chapter * 2, null, true); this.f('burst', p.x | 0, p.y | 0, '#ff7a3c', 5); } }
+    if (c === 'm' && !p.s.nolava && this.phase === 'play') { p.lavT = (p.lavT || 0) - dt; if (p.lavT <= 0) { p.lavT = .8; this.hurt(p, 2 + this.chapter, null, true); this.f('burst', p.x | 0, p.y | 0, '#a8e05a', 4); } }
     if (c === 'o') {
       const pl = this.plat; if (pl && Math.abs(p.x - pl.x) < pl.w / 2 + 3 && Math.abs(p.y + 4 - pl.y) < pl.h / 2 + 3) { p.fall = 0; return; }
       if ((p.fall += dt) > .16) { p.fall = 0; this.f('fall', p.x | 0, p.y | 0); const friend = p.pushed > this.time; p.x = p.sx ?? CX; p.y = p.sy ?? CY; p.vx = p.vy = p.kbx = p.kby = 0; p.inv = 0; if (!p.s.nofall && !(friend && this.diff !== 'hard')) this.hurt(p, 10 + this.chapter * 2, null, true); p.inv = 1; }
@@ -218,7 +221,7 @@ export class Game {
 
   // ---------- 저장 / 전송 ----------
   save() {
-    const keys = ['nem', 'nemAt', 'nemSeen', 'bing', 'bingL', 'bingW', 'steps', 'tw', 'goals', 'ug', 'mode', 'diff', 'asc', 'chapter', 'zone', 'rtype', 'path', 'trail', 'curses', 'mut', 'day', 'gem', 'boss', 'won', 'seenEv', 'revives', 'shards', 'stats', 'code', 'secretStep'], o = { v: 2 };
+    const keys = ['bio', 'nem', 'nemAt', 'nemSeen', 'bing', 'bingL', 'bingW', 'steps', 'tw', 'goals', 'ug', 'mode', 'diff', 'asc', 'chapter', 'zone', 'rtype', 'path', 'trail', 'curses', 'mut', 'day', 'gem', 'boss', 'won', 'seenEv', 'revives', 'shards', 'stats', 'code', 'secretStep'], o = { v: 2 };
     keys.forEach(k => o[k] = this[k]);
     o.players = this.players.map(p => { const q = {}; for (const k of ['pid', 'i', 'name', 'cls', 'path', 'aw', 'gold', 'deck', 'mods', 'gear', 'arts', 'cons', 'perm', 'pend', 'dead', 'hp', 'unlocks', 'tally', 'cnt', 'look', 'title', 'back', 'pet', 'petLv', 'hid', 'mast', 'dk', 'rec']) q[k] = p[k]; return q; });
     return JSON.stringify(o);
@@ -231,7 +234,7 @@ export class Game {
   // 가끔 바뀌는 공용 상태
   state() {
     const r = this.room();
-    return { t: 'st', v: this.sv, phase: this.phase, mode: this.mode, diff: this.diff, asc: this.asc, chapter: this.chapter, zone: this.zone, rtype: this.rtype, path: this.path, trail: this.trail || [], curses: this.curses, mut: this.tw ? [...this.mut, this.tw] : this.mut, tw: this.tw || '', steps: this.steps || 7, nem: this.nem || null, bing: this.bing || null, bingL: this.bingL || [], gem: Math.floor(this.gem), boss: this.boss, revives: this.revives, shards: this.shards.length, wave: this.stats.wave,
+    return { t: 'st', v: this.sv, phase: this.phase, mode: this.mode, diff: this.diff, asc: this.asc, chapter: this.chapter, bio: this.bio || null, zone: this.zone, rtype: this.rtype, path: this.path, trail: this.trail || [], curses: this.curses, mut: this.tw ? [...this.mut, this.tw] : this.mut, tw: this.tw || '', steps: this.steps || 7, nem: this.nem || null, bing: this.bing || null, bingL: this.bingL || [], gem: Math.floor(this.gem), boss: this.boss, revives: this.revives, shards: this.shards.length, wave: this.stats.wave,
       room: { g: r.g, lock: !!r.lock, kind: r.kind, type: r.type, done: !!r.done }, over: this.over,
       ps: this.players.map(p => ({ i: p.i, name: p.name, cls: p.cls, path: p.path, aw: p.aw, on: p.on, dead: p.dead, ready: p.ready, wait: p.pend.length > 0, voice: p.voice || null, look: p.look, title: p.title, pet: p.pet, petLv: p.petLv, back: p.back, rec: p.rec, mast: p.mast?.[p.cls] || 0 })) };
   }
@@ -240,7 +243,7 @@ export class Game {
   snap() {
     const R = Math.round, s = { t: 's', n: R(this.time * 1000), p: [], e: [], b: [], z: [], u: [], m: [], r: [] };
     for (const p of this.players) if (p.on) s.p.push([p.i, R(p.x * 10) / 10, R(p.y * 10) / 10, R((p.aim || 0) * 100) / 100, Math.ceil(p.hp), p.mhp, R(p.shield || 0), (p.dead ? 1 : 0) | (p.guard > 0 ? 2 : 0) | (p.dash ? 4 : 0) | (this.bf(p, 'stealth') ? 8 : 0) | (p.inv > .5 ? 16 : 0) | (p.buffs?.length ? 32 : 0) | (p.mgOut ? 64 : 0) | (p.held != null ? 128 : 0) | (p.carry != null ? 256 : 0) | (p.fly ? 512 : 0), Math.floor(p.mana * 10), R(p.dcd * 10), R(this.spd(p)), p.kbx || p.kby || p.dash || p.fly || p.held != null ? 1 : 0, p.mgS || 0, p.cmb || 0, p.chg ? 1 : 0]);
-    for (const e of this.enemies) s.e.push([e.id, e.k, R(e.x), R(e.y), R(e.hp / e.mhp * 100), (e.st.ice > 0 ? 1 : 0) | (e.st.burn > 0 ? 2 : 0) | (e.st.mark > 0 ? 4 : 0) | (e.st.freeze > 0 ? 8 : 0) | (e.elite ? 16 : 0) | (e.wind ? 32 : 0) | (e.vx < 0 ? 64 : 0) | (e.st.vuln > 0 ? 128 : 0) | (e.shieldT > this.time ? 256 : 0) | (e.cap ? 512 : 0), ...(e.af ? [e.af.join()] : []), ...(e.nem ? [e.run ? 2 : 1] : [])]);
+    for (const e of this.enemies) s.e.push([e.id, e.k, R(e.x), R(e.y), R(e.hp / e.mhp * 100), (e.st.ice > 0 ? 1 : 0) | (e.st.burn > 0 ? 2 : 0) | (e.st.mark > 0 ? 4 : 0) | (e.st.freeze > 0 ? 8 : 0) | (e.elite ? 16 : 0) | (e.wind ? 32 : 0) | (e.vx < 0 ? 64 : 0) | (e.st.vuln > 0 ? 128 : 0) | (e.shieldT > this.time ? 256 : 0) | (e.cap ? 512 : 0) | (e.hid ? 1024 : 0), ...(e.af ? [e.af.join()] : []), ...(e.nem ? [e.run ? 2 : 1] : [])]);
     for (const b of this.bullets) s.b.push(b.id, b.spr, R(b.x), R(b.y), R(Math.atan2(b.vy, b.vx) * 10));
     for (const z of this.zones) s.z.push([z.id, z.look, R(z.x), R(z.y), R(z.r), R(z.t * 10)]);
     for (const k of this.strikes) s.z.push([k.id, k.line ? 'line' : k.foe ? 'warn' : 'aim', R(k.x), R(k.y), R(k.r), R((1 - k.t / k.dur) * 100), k.line ? R(k.ang * 100) : 0, k.line || 0]);
@@ -259,4 +262,4 @@ export class Game {
   }
   cdsOf(p) { const o = {}; for (const k in p.cds) o[k] = Math.round(p.cds[k] * 10) / 10; return o; }
 }
-for (const M of [World, Combat, AI, Party, Goals, Awaken, Rival]) for (const k of Object.getOwnPropertyNames(M.prototype)) if (k !== 'constructor') Game.prototype[k] = M.prototype[k];
+for (const M of [World, Combat, AI, Party, Goals, Awaken, Rival, Wild]) for (const k of Object.getOwnPropertyNames(M.prototype)) if (k !== 'constructor') Game.prototype[k] = M.prototype[k];

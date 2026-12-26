@@ -12,10 +12,10 @@ export class Goals {
     const k = r.goal, n = Math.max(1, this.on().length); this.goal = null; if (r.kind !== 'fight' || !k || k === 'kill') return; (this.goals ||= []).push(k); const g = this.goal = { k, v: 0, n: 1, s: 0, x: CX, y: CY, r: 0, sp: 1, t: 0 };
     if (k === 'hold') { g.n = 3; g.r = 40; g.at = shuffle([...SPOTS]).slice(0, 3); [g.x, g.y] = g.at[0]; } if (k === 'horde') g.n = 22 + this.chapter * 2; if (k === 'cart') { g.x = 52; g.y = CY; g.r = 52; g.n = 100; }
     if (k === 'nest') { g.n = 3; for (const [x, y] of shuffle(SPOTS.slice(0, 4)).slice(0, 3)) this.spawn('nest', x, y, .5); } if (k === 'thief') { g.n = 2 + n; g.t = 24; for (let i = 0; i < g.n; i++) this.spawn('thief', ...this.spot(90), .5 + i * .15); }
-    if (k === 'bounty') { const f = pick(CHAPTERS[this.chapter].foes.filter(k => ENEMIES[k].cost >= 2)); this.spawn(f, CX, 70, .8, 'cap'); }
+    if (k === 'bounty') { const f = pick(CHAPTERS[this.bi].foes.filter(k => ENEMIES[k].cost >= 2)); this.spawn(f, CX, 70, .8, 'cap'); }
   }
   crowd(r) { // 목표 방에서 계속 밀려오는 적: 한 번에 나오는 양은 많고 하나하나는 약함
-    const g = this.goal, n = Math.max(1, this.on().length), ch = CHAPTERS[this.chapter], horde = g.k === 'horde', small = ch.foes.filter(k => ENEMIES[k].cost <= (horde ? 2 : 3)); const base = { hold: 5, cart: 5, nest: 3, bounty: 5, thief: 2, horde: 11 }[g.k], cap = Math.min(30, Math.round((base + this.chapter + this.dep() * .6) * (.6 + .4 * n)));
+    const g = this.goal, n = Math.max(1, this.on().length), ch = CHAPTERS[this.bi], horde = g.k === 'horde', small = ch.foes.filter(k => ENEMIES[k].cost <= (horde ? 2 : 3)); const base = { hold: 5, cart: 5, nest: 3, bounty: 5, thief: 2, horde: 11 }[g.k], cap = Math.min(30, Math.round((base + this.chapter + this.dep() * .6) * (.6 + .4 * n)));
     const live = this.enemies.filter(e => e.k !== 'nest' && e.k !== 'thief' && !e.cap).length + (this.pendSpawn || 0); if (live >= cap) return; let c = Math.min(cap - live, horde ? 6 : 3); g.kinds ||= shuffle([...small]).slice(0, 3); while (c--) { const [x, y] = this.spot(horde ? 80 : 95); this.spawn(pick(g.kinds), x, y, .55 + rnd(.3), 'weak'); }
   }
   tickGoal(dt, r) {

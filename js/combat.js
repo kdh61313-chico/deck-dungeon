@@ -39,7 +39,7 @@ export class Combat {
     r.cracked = true; r.g = r.g.replaceAll('c', 'd'); this.prop('gate', CX, PH - 12, { d: 's', type: 'secret', lb: '숨겨진 방' }); this.f('burst', clamp(x, 8, PW - 8) | 0, clamp(y, 8, PH - 8) | 0, '#c0b090', 20); this.f('snd', 'boom'); this.say('금이 간 벽이 무너지고 숨겨진 길이 나타났어요!'); this.dirty();
   }
   hit(e, d, o = {}) {
-    if (e.hp <= 0) return; const p = o.p, el = o.elem || 'phys'; let crit = false, react = '';
+    if (e.hp <= 0 || e.hid) return; const p = o.p, el = o.elem || 'phys'; let crit = false, react = '';
     if (p?.s) {
       d *= 1 + this.stat(p, 'atk') + p.s.rage * (1 - p.hp / p.mhp) + (p.s.rich ? Math.min(.5, p.gold / 100 * .05) : 0); if (this.mu('glassy')) d *= 1.6; if (o.basic) d *= Math.max(.3, 1 + p.s.basic); if (el !== 'phys' && el !== 'smash') d *= 1 + this.stat(p, 'elem');
       if (Math.random() < this.stat(p, 'crit')) { d *= 1.8; crit = true; }
@@ -142,7 +142,7 @@ export class Combat {
       if ((s.t -= dt) > 0) continue; const k = this.strikes.indexOf(s); if (k < 0) continue; this.strikes.splice(k, 1);
       if (s.line) { if (!s.dmg) continue; // 돌진 예고선은 피해 없음
         this.f('beam', s.x | 0, s.y | 0, Math.round(s.ang * 100), s.line, s.r); for (const p of this.live()) { const dx = p.x - s.x, dy = p.y - s.y, u = dx * Math.cos(s.ang) + dy * Math.sin(s.ang), v = Math.abs(-dx * Math.sin(s.ang) + dy * Math.cos(s.ang)); if (u > -6 && u < s.line && v < s.r + 4) this.hurt(p, s.dmg, null); } this.f('snd', 'zap'); continue; }
-      if (s.foe) { this.bump(s.x, s.y, s.r); this.f('nova', s.x | 0, s.y | 0, s.r, s.elem || 'smash'); this.f('snd', 'boom'); for (const p of this.live()) if (Math.hypot(p.x - s.x, p.y - s.y) < s.r + 3) this.hurt(p, s.dmg, null); if (s.pool) this.zones.push({ id: this.id(), look: 'lava', x: s.x, y: s.y, r: s.r * .8, t: 5, dur: 5, tick: .5, acc: 0, dmg: s.dmg * .4, foe: 1 }); }
+      if (s.foe) { this.bump(s.x, s.y, s.r); this.f('nova', s.x | 0, s.y | 0, s.r, s.elem || 'smash'); this.f('snd', 'boom'); for (const p of this.live()) if (Math.hypot(p.x - s.x, p.y - s.y) < s.r + 3) this.hurt(p, s.dmg, null); if (s.pool) this.zones.push({ id: this.id(), look: this.bi === 5 ? 'poison' : 'lava', x: s.x, y: s.y, r: s.r * .8, t: 5, dur: 5, tick: .5, acc: 0, dmg: s.dmg * .4, foe: 1 }); }
       else { this.nova(s.p, { r: s.r, dmg: s.dmg, elem: s.elem, kb: 70, aw: s.aw }, s.x, s.y); if (s.chain) { let f = s; const seen = new Set(); for (let i = 0; i < 4; i++) { const q = this.near(f.x, f.y, 130, seen); if (!q) break; seen.add(q.id); this.f('bolt', f.x | 0, f.y | 0, q.x | 0, q.y | 0); f = { x: q.x, y: q.y }; this.hit(q, s.dmg * .6, { p: s.p, elem: 'bolt', aw: 1 }); } } }
     }
     for (let i = this.traps.length - 1; i >= 0; i--) { const t = this.traps[i]; t.arm -= dt; t.t -= dt; if (t.arm <= 0 && this.enemies.some(e => D(e, t) < e.r + 10)) { this.traps.splice(i, 1); this.nova(t.p, { ...t.e, f: 0, kb: 0 }, t.x, t.y); } else if (t.t <= 0) this.traps.splice(i, 1); }

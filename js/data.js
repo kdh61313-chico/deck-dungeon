@@ -249,6 +249,11 @@ export const gearName = (id, cls) => GEAR[id].name || `${GEAR[id].pre} ${CLASSES
 
 // 적: ai 종류는 ai.js 참고
 export const ENEMIES = {
+  gslime: { name: '이끼 슬라임', ai: 'chase', hp: 38, dmg: 8, spd: 42, r: 7, cost: 2 }, moth: { name: '포자 나방', ai: 'fly', hp: 20, dmg: 7, spd: 66, r: 6, shot: 1, bs: 80, cost: 1 }, spider: { name: '독거미', ai: 'shoot', hp: 30, dmg: 7, spd: 50, r: 7, n: 2, bs: 105, web: 1, cost: 2 },
+  beetle: { name: '뿔풍뎅이', ai: 'charge', hp: 52, dmg: 11, spd: 36, r: 9, cost: 3 }, bloom: { name: '식충꽃', ai: 'turret', hp: 54, dmg: 7, spd: 0, r: 9, n: 9, bs: 68, cost: 3 }, mole: { name: '광부 두더지', ai: 'burrow', hp: 40, dmg: 9, spd: 38, r: 8, cost: 3 },
+  mouse: { name: '태엽 쥐', ai: 'chase', hp: 26, dmg: 9, spd: 78, r: 6, cost: 1 }, tin: { name: '양철 병정', ai: 'shoot', hp: 42, dmg: 10, spd: 46, r: 7, n: 3, bs: 135, cost: 2 }, gear: { name: '폭주 톱니', ai: 'roll', hp: 46, dmg: 13, spd: 128, r: 8, cost: 2 },
+  coil: { name: '전기 코일', ai: 'laser', hp: 58, dmg: 13, spd: 16, r: 8, cost: 3 }, press: { name: '압착 로봇', ai: 'slam', hp: 104, dmg: 17, spd: 34, r: 10, cost: 4 },
+  queen: { name: '포자 여왕', boss: 1, hp: 1350, dmg: 10, spd: 28, r: 20 }, duke: { name: '태엽 대공', boss: 1, hp: 3700, dmg: 17, spd: 44, r: 19 },
   penguin: { name: '미끄럼 펭귄', ai: 'charge', hp: 30, dmg: 9, spd: 44, r: 7, cost: 2 }, mush: { name: '서리 버섯', ai: 'ring', hp: 42, dmg: 8, spd: 14, r: 7, n: 6, bs: 60, cost: 2 },
   salam: { name: '불도마뱀', ai: 'shoot', hp: 44, dmg: 9, spd: 56, r: 7, n: 5, bs: 105, cost: 3 }, ash: { name: '잿더미 해골', ai: 'chase', hp: 40, dmg: 12, spd: 62, r: 7, cost: 2 },
   harpy: { name: '하피', ai: 'fly', hp: 44, dmg: 13, spd: 88, r: 7, shot: 1, bs: 150, cost: 3 }, prism: { name: '프리즘', ai: 'laser', hp: 56, dmg: 16, spd: 22, r: 7, cost: 3 },
@@ -269,6 +274,8 @@ export const CHAPTERS = [
   { name: '천공 신전', foes: ['cloud', 'lancer', 'larch', 'statue', 'rune', 'harpy', 'prism', 'drone'], bosses: ['guard', 'ceo'], hz: 'o', col: { bg: '#5d8fc4', f1: '#b9b39e', f2: '#c4bea9', w1: '#ece6d2', w2: '#a59b80', wt: '#fffbe9' } },
   { name: '별의 심연', foes: ['harpy', 'prism', 'rune', 'ash'], bosses: ['star'], hz: 'o', col: { bg: '#07040f', f1: '#2a2142', f2: '#30264b', w1: '#574886', w2: '#352a5a', wt: '#9d86e0' } },
   { name: '모험가 마을', foes: [], bosses: [], hz: 'i', col: { bg: '#7ec8a0', f1: '#8fcf72', f2: '#84c468', w1: '#8a6a4a', w2: '#6a4c34', wt: '#f0d8a8' } },
+  { name: '독버섯 숲', foes: ['gslime', 'moth', 'spider', 'beetle', 'bloom', 'mole'], bosses: ['queen'], hz: 'm', col: { bg: '#081412', f1: '#1f4238', f2: '#264c3e', w1: '#6a3f58', w2: '#3a2038', wt: '#7dffb0' } },
+  { name: '태엽 공장', foes: ['mouse', 'tin', 'gear', 'coil', 'press', 'drone', 'bomb'], bosses: ['duke'], hz: 'v', col: { bg: '#0c0e18', f1: '#2f3448', f2: '#383e54', w1: '#b07a3a', w2: '#5a3a28', wt: '#f0c860' } },
 ];
 // 문에 걸리는 방 종류. fight가 있으면 전투를 하고, 설명의 보상을 받습니다
 export const STEPS = 7, LONG = 12; // 챕터마다 고르는 방의 수 (보통, 긴 모험)
@@ -307,7 +314,7 @@ export const ROOMS = {
   elite: { name: '엘리트', desc: '강한 적 · 아티팩트를 골라요', col: '#ff5a6e', fight: 1 }, curse: { name: '저주', desc: '저주 하나를 받고, 아티팩트와 강화 카드를 얻어요', col: '#b07aff', fight: 1 },
   shop: { name: '키오스크', desc: '물건을 사고 동료를 부활시켜요', col: '#38d0b0' }, forge: { name: '대장간', desc: '카드를 강화하거나 두 장을 융합해요', col: '#ff8a4a' }, event: { name: '이벤트', desc: '무슨 일이 생길지 몰라요', col: '#c8a0ff' },
   casino: { name: '도박장', desc: '돈을 걸고 놀아요', col: '#ff6ab0' }, rest: { name: '휴식처', desc: '쉬거나, 단련하거나, 저주를 풀어요', col: '#8dff9a' }, puzzle: { name: '퍼즐', desc: '힘을 합쳐 보물을 열어요', col: '#5ad0ff' }, mini: { name: '놀이터', desc: '미니게임에서 이기면 돈을 더 받아요', col: '#ffe14a' },
-  camp: { name: '보스 앞 정비소', desc: '키오스크와 모닥불이 있어요', col: '#8dff9a' }, boss: { name: '보스', desc: '이 챕터의 주인이 기다려요', col: '#ff3a4a' }, deep: { name: '더 깊이', desc: '전리품이 더 빨리 쌓이지만, 쓰러지면 절반을 잃어요', col: '#ff8a4a' }, home: { name: '마을로 돌아가기', desc: '지금까지 모은 전리품을 모두 챙겨요', col: '#8dff9a' }, void: { name: '별의 심연', desc: '진짜 마지막 보스가 기다려요', col: '#b07aff' }, start: { name: '입구', desc: '', col: '#ffffff' }, secret: { name: '숨겨진 방', desc: '', col: '#ffe27a' },
+  camp: { name: '보스 앞 정비소', desc: '키오스크와 모닥불이 있어요', col: '#8dff9a' }, boss: { name: '보스', desc: '이 챕터의 주인이 기다려요', col: '#ff3a4a' }, side: { name: '샛길', desc: '화산 대신 태엽 공장을 지나가요', col: '#5af0e0' }, deep: { name: '더 깊이', desc: '전리품이 더 빨리 쌓이지만, 쓰러지면 절반을 잃어요', col: '#ff8a4a' }, home: { name: '마을로 돌아가기', desc: '지금까지 모은 전리품을 모두 챙겨요', col: '#8dff9a' }, void: { name: '별의 심연', desc: '진짜 마지막 보스가 기다려요', col: '#b07aff' }, start: { name: '입구', desc: '', col: '#ffffff' }, secret: { name: '숨겨진 방', desc: '', col: '#ffe27a' },
 };
 // 파티 전체에 걸리는 저주. 하나마다 돈과 룬석이 25% 늘어납니다
 export const CURSES = {
@@ -378,3 +385,6 @@ export const BING = {
 
 // 받침에 맞는 조사 붙이기
 export const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
+
+// 챕터 순서와 별개인 지역 번호: 0 얼음 동굴, 1 화산, 2 천공 신전, 3 별의 심연, 4 마을, 5 독버섯 숲, 6 태엽 공장
+export const REGIONS = [0, 5, 1, 6, 2], biOf = st => st?.bio?.[st.chapter] ?? st?.chapter ?? 0;

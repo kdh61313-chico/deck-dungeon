@@ -1,6 +1,6 @@
 // 적과 보스의 행동
 import { ENEMIES, TAU, CHAPTERS } from './data.js';
-import { T, W, H, PW, PH, CX, CY, tileAt, solid, moveIn, losClear, flow, rnd, ri, pick, clamp } from './map.js';
+import { T, W, H, PW, PH, CX, CY, tileAt, beltDir, solid, moveIn, losClear, flow, rnd, ri, pick, clamp } from './map.js';
 const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), ANG = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 
 export class AI {
@@ -9,9 +9,9 @@ export class AI {
     let ps = this.live(); const vis = ps.filter(p => !p.buffs.some(b => b.k === 'stealth')); if (vis.length) ps = vis;
     let b = null, bd = 1e9; for (const p of ps) { const d = Math.hypot(p.x - e.x, p.y - e.y); if (d < bd) { bd = d; b = p; } } return b;
   }
-  fire(e, a, s, o = {}) { if (this.bullets.length < 260) this.bullets.push({ id: this.id(), x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: o.r || 4, t: o.t || 4, dmg: o.dmg || e.dmg, spr: o.spr || ['eice', 'efire', 'elight', 'estar', 'eice'][this.chapter], foe: 1, src: e, homing: o.homing, slow: o.slow }); }
+  fire(e, a, s, o = {}) { if (this.bullets.length < 260) this.bullets.push({ id: this.id(), x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: o.r || 4, t: o.t || 4, dmg: o.dmg || e.dmg, spr: o.spr || ['eice', 'efire', 'elight', 'estar', 'eice', 'espore', 'ecog'][this.bi], foe: 1, src: e, homing: o.homing, slow: o.slow }); }
   ring(e, n, s, off = 0, o) { for (let i = 0; i < n; i++) this.fire(e, off + i / n * TAU, s, o); }
-  warn(x, y, r, t, dmg, o = {}) { this.strikes.push({ id: this.id(), x: clamp(x, 10, PW - 10), y: clamp(y, 10, PH - 10), r, t, dur: t, dmg, foe: 1, elem: ['ice', 'fire', 'holy', 'arc'][this.chapter], ...o }); }
+  warn(x, y, r, t, dmg, o = {}) { this.strikes.push({ id: this.id(), x: clamp(x, 10, PW - 10), y: clamp(y, 10, PH - 10), r, t, dur: t, dmg, foe: 1, elem: ['ice', 'fire', 'holy', 'arc', 'ice', 'wind', 'smash'][this.bi], ...o }); }
   tickEnemies(dt) {
     if (!this.enemies.length) return; const room = this.room();
     if (!((this.flowT -= dt) > 0) || this.flowR !== room) { this.flowT = .25; this.flowR = room; this.fmap = flow(room, this.live()); }
@@ -30,8 +30,9 @@ export class AI {
       if (e.boss) { this.tickBoss(e, d2, t); if (e.hp <= 0) continue; } else this.act(e, d2, t);
       if (st.root > 0) { e.vx = e.vy = 0; }
       const sp = (this.asc >= 7 ? 1.1 : 1) * (this.cu('haste') ? 1.15 : 1) * (this.mu('giant') && !e.boss ? .75 : 1) * (this.mu('quick') ? 1.25 : 1) * (e.af?.includes('swift') ? 1.4 : 1); if (e.fly || ENEMIES[e.k].ai === 'fly') { e.x = clamp(e.x + e.vx * d2 * sp, 20, PW - 20); e.y = clamp(e.y + e.vy * d2 * sp, 20, PH - 20); } else if (e.vx || e.vy) e.bump = moveIn(room, e, e.vx * d2 * sp, e.vy * d2 * sp, Math.min(e.r, 7));
+      if (!e.fly && ENEMIES[e.k].ai !== 'fly' && !e.hid && tileAt(room.g, e.x, e.y + 4) === 'v') moveIn(room, e, beltDir(e.y) * 34 * dt, 0, Math.min(e.r, 7));
       if (!e.boss) for (const q of this.enemies) if (q !== e && !q.boss) { const dx = e.x - q.x, dy = e.y - q.y, d = Math.hypot(dx, dy), m = (e.r + q.r) * .85; if (d < m && d > .01) moveIn(room, e, dx / d * (m - d) * .3, dy / d * (m - d) * .3, Math.min(e.r, 7)); }
-      const ai = ENEMIES[e.k].ai; if (ai !== 'bomb' && ai !== 'slam' && ai !== 'flee') for (const p of this.live()) if (D(p, e) < e.r + 5) this.hurt(p, e.dmg * (e.s === 2 || e.boss ? 1 : .8), e);
+      const ai = ENEMIES[e.k].ai; if (!e.hid && ai !== 'bomb' && ai !== 'slam' && ai !== 'flee') for (const p of this.live()) if (D(p, e) < e.r + 5) this.hurt(p, e.dmg * (e.s === 2 || e.boss ? 1 : .8), e);
     }
   }
   chase(e, t, s) { // 벽과 함정을 돌아가는 길 찾기
@@ -43,12 +44,13 @@ export class AI {
   act(e, dt, t) {
     const c = ENEMIES[e.k], d = D(e, t), los = () => losClear(this.room(), e.x, e.y, t.x, t.y), room = this.room(); e.t += dt; e.cd -= dt; e.wind = 0; const S = e.run ? 128 : c.spd;
     switch (e.run ? 'flee' : c.ai) {
-      case 'nest': e.vx = e.vy = 0; if (e.cd <= 0) { e.cd = 3.2; e.s = 0; if (this.enemies.length < 22) { this.f('burst', e.x | 0, e.y | 0, '#c88bff', 8); this.spawn(pick(CHAPTERS[this.chapter].foes.filter(k => ENEMIES[k].cost <= 2)), clamp(e.x + rnd(20, -20), 24, PW - 24), e.y + 14, .3, 'weak'); } } else if (e.cd < .5) e.wind = 1; break;
+      case 'burrow': this.aiBurrow(e, dt, t, S); break; case 'roll': this.aiRoll(e, dt, t, S); break;
+      case 'nest': e.vx = e.vy = 0; if (e.cd <= 0) { e.cd = 3.2; e.s = 0; if (this.enemies.length < 22) { this.f('burst', e.x | 0, e.y | 0, '#c88bff', 8); this.spawn(pick(CHAPTERS[this.bi].foes.filter(k => ENEMIES[k].cost <= 2)), clamp(e.x + rnd(20, -20), 24, PW - 24), e.y + 14, .3, 'weak'); } } else if (e.cd < .5) e.wind = 1; break;
       case 'flee': { let a = ANG(t, e) + Math.sin(e.t * 1.7 + e.id) * .7; const x = e.x + Math.cos(a) * 34, y = e.y + Math.sin(a) * 34; if (x < 34 || x > PW - 34 || y < 34 || y > PH - 34 || e.bump) { if (!e.tn || e.tn < this.time) { e.tn = this.time + .7; e.ta = Math.atan2(CY - e.y, CX - e.x) + rnd(1.1, -1.1); } } if (e.tn > this.time) a = e.ta; const k = d < 120 ? 1 : .55; e.vx = Math.cos(a) * S * k; e.vy = Math.sin(a) * S * k; this.edge(e); if (d < 20 && t.gold > 4 && (e.stl || 0) < this.time) { e.stl = this.time + 2; t.gold -= 3; t.priv = 1; this.f('n', t.x | 0, t.y - 16 | 0, -3, 'g'); } break; }
       case 'chase': this.chase(e, t, S * (1 + .3 * Math.sin(e.t * 5))); if (c.trail && e.cd <= 0) { e.cd = 1.4; this.zones.push({ id: this.id(), look: 'lava', x: e.x, y: e.y, r: 11, t: 2.6, dur: 2.6, tick: .4, acc: 0, dmg: e.dmg * .6, foe: 1 }); } break;
       case 'fly': { const a = ANG(e, t) + Math.sin(e.t * 2.6 + e.id) * 1.1; e.vx = Math.cos(a) * S; e.vy = Math.sin(a) * S; if (c.shot && e.cd <= 0 && d < 180) { e.cd = 2.6; this.fire(e, ANG(e, t), c.bs); } break; }
       case 'shoot':
-        if (e.s === 1) { e.vx = e.vy = 0; e.wind = 1; if ((e.w -= dt) <= 0) { e.s = 0; const a = ANG(e, t); for (let i = 0; i < c.n; i++) this.fire(e, a + (i - (c.n - 1) / 2) * .22, c.bs); this.f('snd', 'ebow'); } }
+        if (e.s === 1) { e.vx = e.vy = 0; e.wind = 1; if ((e.w -= dt) <= 0) { e.s = 0; const a = ANG(e, t); for (let i = 0; i < c.n; i++) this.fire(e, a + (i - (c.n - 1) / 2) * .22, c.bs, c.web ? { slow: 1 } : {}); this.f('snd', 'ebow'); } }
         else { if (d > 135 || !los()) this.chase(e, t, S); else { const a = ANG(e, t) + (d < 80 ? Math.PI : Math.PI / 2 * (e.id % 2 ? 1 : -1)); e.vx = Math.cos(a) * S * .7; e.vy = Math.sin(a) * S * .7; this.edge(e); } if (e.cd <= 0 && d < 210 && los()) { e.s = 1; e.w = .45; e.cd = 2 + rnd(.8); } } break;
       case 'charge':
         if (e.s === 1) { e.vx = e.vy = 0; e.wind = 1; if ((e.w -= dt) <= 0) { e.s = 2; e.w = .55; } } else if (e.s === 2) { e.vx = Math.cos(e.a) * 235; e.vy = Math.sin(e.a) * 235; this.edge(e); if ((e.w -= dt) <= 0 || e.bump) { e.s = 0; e.cd = 1.8 + rnd(.8); e.bump = false; } }
@@ -65,7 +67,7 @@ export class AI {
   edge(e) { const c = tileAt(this.room().g, e.x + Math.sign(e.vx) * 10, e.y + Math.sign(e.vy) * 10); if (c === 'o' || c === 'l') e.vx = e.vy = 0; } // 구덩이, 용암 앞에서 멈춤
   // ---------- 보스: 제너레이터로 패턴을 이어 갑니다. yield 값만큼 기다립니다. ----------
   tickBoss(e, dt, t) {
-    dt *= this.asc >= 10 ? 1.2 : 1; e.t += dt; if (!e.gen) { e.gen = this[{ frost: 'bFrost', witch: 'bWitch', dragon: 'bDragon', furnace: 'bFurnace', guard: 'bGuard', ceo: 'bCeo', star: 'bStar' }[e.k]](e); e.wait = e.t < .2 ? 2.1 : 1.4; }
+    dt *= this.asc >= 10 ? 1.2 : 1; e.t += dt; if (!e.gen) { e.gen = this[{ frost: 'bFrost', witch: 'bWitch', dragon: 'bDragon', furnace: 'bFurnace', guard: 'bGuard', ceo: 'bCeo', star: 'bStar', queen: 'bQueen', duke: 'bDuke' }[e.k]](e); e.wait = e.t < .2 ? 2.1 : 1.4; }
     const f = e.hp / e.mhp, ph = f > .66 ? 0 : f > .33 ? 1 : 2; if (ph > (e.ph || 0)) { // 단계가 바뀌면 잠시 단단해지고 새 공격을 섞음
       e.ph = ph; e.rage = ph; e.gen = null; e.busy = 0; e.wind = 0; e.vx = e.vy = 0; e.wait = 1.1; e.shieldT = this.time + 1.2; this.f('txt', e.x | 0, e.y - 44 | 0, ph === 1 ? '2단계!' : '마지막 단계!', 'fire'); this.f('snd', 'roar'); this.f('nova', e.x | 0, e.y | 0, 120, 'smash'); this.f('phase', ph); this.ring(e, 18 + ph * 4, 85, 0); this.bullets = this.bullets.filter(b => !b.foe || b.src === e); if (Math.random() < .6) { const [x, y] = this.spot(40); this.pickups.push({ id: this.id(), k: 'heart', x, y }); } return; }
     if ((e.wait -= dt * (1 + .1 * (e.ph || 0))) <= 0) { const r = e.gen.next(); if (r.done) e.gen = null; else e.wait += r.value; }
@@ -75,7 +77,7 @@ export class AI {
   // 단계별 공격 목록에서 직전과 다른 것을 고름
   pat(e, ...L) { let k; do k = pick(L[Math.min(e.ph || 0, L.length - 1)]); while (k === e.lp && Math.random() < .8); return e.lp = k; }
   *dashAt(e, sp = 260, tm = .6, wt = .6) { const t = this.target(e); if (!t) return; e.busy = 1; e.vx = e.vy = 0; const a = ANG(e, t); this.strikes.push({ id: this.id(), x: e.x, y: e.y, r: 14, t: wt, dur: wt, dmg: 0, line: sp * tm, ang: a, foe: 1 }); yield wt; e.vx = Math.cos(a) * sp; e.vy = Math.sin(a) * sp; yield tm; e.vx = e.vy = 0; e.busy = 0; }
-  adds(n) { const f = CHAPTERS[this.chapter].foes; if (this.enemies.length < 8) for (let i = 0; i < n; i++) { const [x, y] = this.spot(70); this.spawn(f[ri(3)], x, y, .8); } }
+  adds(n) { const f = CHAPTERS[this.bi].foes; if (this.enemies.length < 8) for (let i = 0; i < n; i++) { const [x, y] = this.spot(70); this.spawn(f[ri(3)], x, y, .8); } }
   beam(x, y, a, len, w, t, dmg) { this.strikes.push({ id: this.id(), x, y, r: w, t, dur: t, dmg, line: len, ang: a, foe: 1 }); }
   aimAt(e) { const t = this.target(e); return t ? ANG(e, t) : 0; }
   *bFrost(e) {

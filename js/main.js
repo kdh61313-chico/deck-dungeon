@@ -15,13 +15,13 @@ import { skin as frames } from './skin.js';
 import { at, ring, confetti, tips } from './uifx.js';
 import { play, unlock, vol, scene } from './audio.js';
 import { stepPlayer, clamp, PW, PH } from './map.js';
-import { CARDS, CHAPTERS } from './data.js';
+import { biOf, CARDS, CHAPTERS } from './data.js';
 
 let net = null, voice = null, buf = [], off = null, pred = null, shown = null, lastC = {}, near = '', roomKey = '', wipeKey = '';
 const args = new URLSearchParams(location.search), urlCode = (args.get('r') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 const playing = () => ['play', 'lobby'].includes(S.st?.phase) && !!net, inRun = () => S.st?.phase === 'play' && !!net;
 const gotKey = o => o.stats.time + ':' + o.score;
-const runInfo = () => { const r = loadRun(); if (!r) return ''; try { const o = JSON.parse(r.s); return o.mode === 'endless' ? '무한 모드' : `${CHAPTERS[o.chapter].name} ${o.zone}번째 방`; } catch { return ''; } };
+const runInfo = () => { const r = loadRun(); if (!r) return ''; try { const o = JSON.parse(r.s); return o.mode === 'endless' ? '무한 모드' : `${CHAPTERS[biOf(o)].name} ${o.zone}번째 방`; } catch { return ''; } };
 const home = () => { FX.reset(); S.peek = null; S.hp = S.gs = null; $('#low').classList.remove('on'); S.st = S.me = S.my = S.panel = S.ph = null; document.body.classList.remove('town'); wipeKey = ''; buf = []; off = null; pred = shown = null; roomKey = ''; scene.ch = -1; scene.boss = false; $('#hud').hidden = true; $('#net').hidden = true; $('#pend').hidden = true; panel(); TUT.stop(); scene.end = scene.fight = false; S.nav = 'home'; go(); };
 const go = () => { if (booting) return; title(urlCode, runInfo()); };
 const opts = () => { R.opt.shake = data.shk; R.opt.q = data.q; R.opt.num = +data.num; const w = innerWidth, h = innerHeight, u = Math.min(2.4, Math.max(1, Math.min(w / 1366, h / 768))) * (+data.ui || 1); R.opt.ui = Math.round(u * 100) / 100; document.documentElement.style.setProperty('--ui', R.opt.ui); if (R.cam.w) R.size(); };
@@ -45,7 +45,7 @@ const on = {
 function refresh() {
   const st = S.st; if (!st || S.my == null) return; const game = st.phase === 'play', town = st.phase === 'lobby'; $('#hud').hidden = !game && !town; document.body.classList.toggle('town', town);
   R.opt.side = 0; const wk = st.phase + (st.phase === 'play' ? st.chapter + ':' + st.zone + st.rtype : ''); if (wk !== wipeKey) { if (wipeKey && (st.phase === 'play' || st.phase === 'lobby')) FX.wipe(st); if (game && st.rtype === 'start' && !st.chapter && !wipeKey.startsWith('play')) TUT.start(); if (game) TUT.room(st); if (st.phase !== 'play') { FX.reset(); S.peek = null; S.hp = S.gs = null; $('#low').classList.remove('on'); } wipeKey = wk; }
-  if (town) { lobby(); scene.ch = 4; scene.boss = false; } else if (st.phase === 'over') { S.panel = null; result(); } else { clearScreen(); scene.ch = st.chapter; scene.boss = st.room.kind === 'boss' && st.room.lock; scene.fight = st.room.lock; }
+  if (town) { lobby(); scene.ch = 4; scene.boss = false; } else if (st.phase === 'over') { S.panel = null; result(); } else { clearScreen(); scene.ch = biOf(st); scene.boss = st.room.kind === 'boss' && st.room.lock; scene.fight = st.room.lock; }
   minimap(); pend(); panel();
 }
 const party = () => { confetti(); play('win'); setTimeout(() => { const r = $('.rank'); if (r) { play('stamp'); at(r, '#ffd35c', 36, 420); } }, 1050); };

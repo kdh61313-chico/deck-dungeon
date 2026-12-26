@@ -1,5 +1,5 @@
 // 화면 연출: 방 전환, 챕터 카드, 보스 등장, 획득 알림, 연속 처치
-import { MUTS, CARDS, MODS, GEAR, ARTS, CHAPTERS, ENEMIES, ROOMS, ELEM, RAR, SETS, gearName } from './data.js';
+import { biOf, MUTS, CARDS, MODS, GEAR, ARTS, CHAPTERS, ENEMIES, ROOMS, ELEM, RAR, SETS, gearName } from './data.js';
 import { S, $, ic, beast, faces, GI, face, esc } from './ui.js';
 import { ci, MI, AI_, RI } from './sprites.js';
 import { play } from './audio.js';
@@ -8,14 +8,14 @@ import { at, burst } from './uifx.js';
 
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const put = (el, h, cls, ms) => { clearTimeout(el._t); el.innerHTML = h; el.className = ''; void el.offsetWidth; el.className = cls; el._t = setTimeout(() => { el.className = ''; el.innerHTML = ''; }, ms); faces(performance.now() / 1000); };
-const SUB = ['발밑이 미끄러워요. 고드름을 조심하세요.', '바닥이 끓어올라요. 용암을 밟지 마세요.', '구름 위의 신전. 발을 헛디디지 마세요.', '빛이 닿지 않는 곳에서 무언가 깨어났어요.'];
-const WHO = { frost: '동굴을 얼린 거대한 주먹', witch: '눈보라를 부르는 자', dragon: '화산의 심장을 지키는 불꽃', furnace: '멈추지 않는 용광로', guard: '빛을 잃은 신전의 수호신', ceo: '던전 체인점의 진짜 주인', star: '밤하늘을 삼킨 재앙' };
+const SUB = ['발밑이 미끄러워요. 고드름을 조심하세요.', '바닥이 끓어올라요. 용암을 밟지 마세요.', '구름 위의 신전. 발을 헛디디지 마세요.', '빛이 닿지 않는 곳에서 무언가 깨어났어요.', '', '독늪에 빠지면 느려져요. 포자를 조심하세요.', '컨베이어 벨트가 발을 끌고 가요. 톱니를 피하세요.'];
+const WHO = { frost: '동굴을 얼린 거대한 주먹', witch: '눈보라를 부르는 자', dragon: '화산의 심장을 지키는 불꽃', furnace: '멈추지 않는 용광로', guard: '빛을 잃은 신전의 수호신', ceo: '던전 체인점의 진짜 주인', star: '밤하늘을 삼킨 재앙', queen: '숲을 통째로 삼킨 버섯의 어머니', duke: '한 번도 지각한 적 없는 공장장' };
 
 // 방을 옮길 때: 다음 방의 색과 그림이 담긴 띠가 걷힘. 새 챕터는 제목 카드를 보여 줌
 export function wipe(st) {
-  const w = $('#wipe'); if (calm) return; const town = st.phase === 'lobby', start = !town && st.rtype === 'start', C = CHAPTERS[town ? 4 : st.chapter];
+  const w = $('#wipe'); if (calm) return; const town = st.phase === 'lobby', start = !town && st.rtype === 'start', C = CHAPTERS[town ? 4 : biOf(st)];
   if (start) S.intro = performance.now() + (st.tw ? 3000 : 2100);
-  if (start) return put(w, `<div class="cc" style="--e:${C.col.wt};--f:${C.col.f1};--b:${C.col.bg}"><i></i><i></i><section><em>${st.chapter < 3 ? `챕터 ${st.chapter + 1}` : '숨은 챕터'}</em><h2>${[...C.name].map((c, i) => `<span style="--n:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</h2><p>${SUB[st.chapter] || ''}</p>${st.tw && MUTS[st.tw] ? `<div class="tw"><small>이번 챕터의 이변</small><b>${MUTS[st.tw].name}</b><span>${MUTS[st.tw].desc}</span></div>` : ''}</section></div>`, 'on', st.tw ? 3400 : 2500);
+  if (start) return put(w, `<div class="cc" style="--e:${C.col.wt};--f:${C.col.f1};--b:${C.col.bg}"><i></i><i></i><section><em>${st.chapter < 3 ? `챕터 ${st.chapter + 1}` : '숨은 챕터'}</em><h2>${[...C.name].map((c, i) => `<span style="--n:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</h2><p>${SUB[biOf(st)] || ''}</p>${st.tw && MUTS[st.tw] ? `<div class="tw"><small>이번 챕터의 이변</small><b>${MUTS[st.tw].name}</b><span>${MUTS[st.tw].desc}</span></div>` : ''}</section></div>`, 'on', st.tw ? 3400 : 2500);
   const R = ROOMS[st.rtype], c = town ? '#6fcf6a' : st.rtype === 'boss' ? '#e4483a' : R?.col || '#f4c152', q = town ? ['shop', '#6fcf6a'] : st.rtype === 'boss' ? ['skull', '#ff6a5a'] : RI[st.rtype] || ['bag'];
   put(w, `<div class="strips" style="--e:${c}">${Array.from({ length: 9 }, (_, i) => `<i style="--n:${i}"></i>`).join('')}<b>${ic(q[0], q[1], 96)}</b></div>`, 'on', 950);
 }

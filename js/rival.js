@@ -1,7 +1,7 @@
 // 숙적: 도망치고, 강해지고, 다음 판에 다시 찾아오는 적. 그리고 판마다 달라지는 모험 빙고
 import { josa, CHAPTERS, ENEMIES, AFF, BING, NEMT, NEMN, LINES } from './data.js';
 import { PW, PH, CX, CY, ri, pick, shuffle, clamp } from './map.js';
-const KINDS = () => CHAPTERS.slice(0, 3).flatMap(c => c.foes).filter(k => ENEMIES[k].cost >= 2 && ENEMIES[k].ai !== 'bomb'), num = v => Math.max(0, Math.min(9999, v | 0));
+const KINDS = () => [0, 1, 2, 5, 6].flatMap(i => CHAPTERS[i].foes).filter(k => ENEMIES[k].cost >= 2 && !['bomb', 'burrow', 'roll'].includes(ENEMIES[k].ai) && ENEMIES[k].spd > 0), num = v => Math.max(0, Math.min(9999, v | 0));
 const SHARED = { rooms: 1, goal: 1, chal: 1, elite: 1, boss: 1, curse: 1, puzzle: 1, nem: 1 }; // 파티 전원에게 한꺼번에 쌓이는 기록은 한 번만 셈
 
 export class Rival {
