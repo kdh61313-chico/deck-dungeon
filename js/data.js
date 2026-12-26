@@ -366,3 +366,15 @@ export function cardDesc(id, lv = 0) {
   return c.desc.replace(/\{(\d)\}/g, (_, i) => { const e = c.fx[+i] || {}, v = e.dmg ?? e.amt ?? e.heal; return v == null ? (e.dur ?? e.v ?? '') : (e.dmg != null || e.f === 'heal' || e.f === 'shield' || e.heal ? Math.round(v * UPMUL[lv]) : v); });
 }
 export const kioskPrice = (n, mul = 1) => Math.max(1, Math.round(n * mul));
+
+// 숙적의 이름
+export const NEMT = ['퇴근 못 한', '외상값 받으러 온', '잠 못 드는', '세금 걷는', '눈치 없는', '소문난', '지각한', '배고픈', '이빨 빠진', '한때 잘나가던', '삼수한', '어제도 본'], NEMN = ['덕배', '만두', '꽁치', '호빵', '곰탕', '봉구', '두식', '뚝배기', '꽈배기', '삐걱이', '갑수', '팔봉'];
+// 모험 빙고 칸. door가 붙은 것은 어떤 문을 고르느냐에 달린 칸
+export const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+export const BING = {
+  goal: { t: '방 목표', icon: 'pillar', n: (p, l) => l ? 9 : 6 }, kill: { t: '적 처치', icon: 'skull', n: (p, l) => 110 + p * 45 + (l ? 60 : 0) }, cards: { t: '카드 쓰기', icon: 'bag', n: (p, l) => 60 + p * 60 + (l ? 40 : 0) }, react: { t: '속성 연계', icon: 'bolts', n: p => 14 + p * 10 }, coins: { t: '동전 줍기', icon: 'coin', n: p => 80 + p * 30 }, keg: { t: '폭발통으로 처치', icon: 'bomb', n: p => 7 + p }, ult: { t: '필살기 참가', icon: 'burst', n: p => 2 + p * 4 }, aw: { t: '각성 고르기', icon: 'sun', n: p => p * 5 }, reso: { t: '공명', icon: 'comet', n: () => 1 }, nem: { t: '숙적 처치', icon: 'crown', n: () => 1 }, toss: { t: '친구 던지기', icon: 'hands', n: () => 3 }, boss: { t: '보스 처치', icon: 'sword', n: () => 2 },
+  elite: { t: '엘리트 방', icon: 'swords', n: () => 1, door: 1 }, curse: { t: '저주의 방', icon: 'comet', n: () => 1, door: 1 }, puzzle: { t: '퍼즐 풀기', icon: 'puzzle', n: () => 1, door: 1 }, mini: { t: '놀이터 승리', icon: 'smile', n: () => 1, door: 1 }, fuse: { t: '카드 융합', icon: 'axe', n: () => 1, door: 1 }, bet: { t: '도박장 내기', icon: 'dice', n: () => 2, door: 1 }, spent: { t: '골드 쓰기', icon: 'shop', n: p => 160 + p * 130, door: 1 },
+};
+
+// 받침에 맞는 조사 붙이기
+export const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };

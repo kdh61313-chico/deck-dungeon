@@ -20,7 +20,7 @@ export class Goals {
   }
   tickGoal(dt, r) {
     const g = this.goal, L = this.live(); if (!L.length) return;
-    if (g.s) { if ((g.e -= dt) <= 0) { g.e = .07; const e = this.enemies[0]; if (e) { this.f('burst', e.x | 0, e.y | 0, '#ffe08a', 10); this.kill(e, L[0], { aw: 1 }); } else if (!this.pendSpawn) this.clearRoom(r); } return; }
+    if (g.s) { if ((g.e -= dt) <= 0) { g.e = .07; const e = this.enemies.find(e => !e.nem); if (!e && this.enemies.length) return; if (e) { this.f('burst', e.x | 0, e.y | 0, '#ffe08a', 10); this.kill(e, L[0], { aw: 1 }); } else if (!this.pendSpawn) this.clearRoom(r); } return; }
     if ((g.sp -= dt) <= 0) { g.sp = g.k === 'horde' ? .8 : 1.5; this.crowd(r); }
     const near = L.filter(p => Math.hypot(p.x - g.x, p.y - g.y) < g.r).length;
     if (g.k === 'hold') { if (near) g.v += dt * (.16 + .05 * near) * (this.on().length < 2 ? 1.15 : 1); const i = Math.floor(g.v); if (g.v >= g.n) this.winGoal(); else if (i !== (g.i || 0)) { g.i = i; this.nova(L[0], { r: 90, dmg: 26 + this.chapter * 20, elem: 'holy', kb: 160, nf: 1 }, g.x, g.y); [g.x, g.y] = g.at[i]; this.f('ring', g.x, g.y, 60, '#ffe08a'); this.f('txt', g.x, g.y - 20, '다음 수호석!', 'holy'); } }

@@ -1,6 +1,6 @@
 // 화면 연출: 방 전환, 챕터 카드, 보스 등장, 획득 알림, 연속 처치
 import { MUTS, CARDS, MODS, GEAR, ARTS, CHAPTERS, ENEMIES, ROOMS, ELEM, RAR, SETS, gearName } from './data.js';
-import { S, $, ic, beast, faces, GI, face } from './ui.js';
+import { S, $, ic, beast, faces, GI, face, esc } from './ui.js';
 import { ci, MI, AI_, RI } from './sprites.js';
 import { play } from './audio.js';
 import { cardH, uiz } from './ui.js';
@@ -28,6 +28,11 @@ export function ult(mask, all) {
   play('stamp'); if (calm) return; const L = S.st.ps.filter(p => mask >> p.i & 1), n = L.length; if (!n) return;
   put($('#cine'), `<div class="ulti n${n}">${L.map((p, i) => `<div class="us" style="--n:${i};--c:${ULT[p.cls][1]}"><i></i><span>${face(p.cls, p.path, 384, 1, p.look)}</span><b>${ULT[p.cls][0]}</b></div>`).join('')}<h2>${all ? '전원 합동 필살기!' : n > 1 ? '합동 필살기!' : '필살기!'}</h2></div>`, 'on', 1350);
 }
+// 숙적: 등장, 도망, 처치
+export function nem(k) {
+  const n = S.st?.nem; if (!n || calm) return; if (k === 0 && n.k) { play('boss'); put($('#cine'), `<div class="bi nemi"><i class="lb"></i><i class="lb b"></i><div class="slash"></div><div class="mug">${beast(n.k, 288)}</div><section><em>숙적 Lv.${n.lv}${n.win ? ` · 우리를 ${n.win}번 쓰러뜨림` : ''}</em><h2>${esc(n.name)}</h2><p>“${esc(n.q || '')}”</p></section></div>`, 'on', 2700); }
+}
+export function bing(i) { const c = $('#bing')?.children[0]?.children[i]; play('stamp'); if (c) { c.classList.add('hit'); setTimeout(() => c.classList.remove('hit'), 900); } }
 export function chal() { const c = $('#chal'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
 // ---------- 획득 알림: 오른쪽에서 나타났다가 수첩 단추로 날아감 ----------
 let prev = null, since = 0; const queue = [];

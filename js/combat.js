@@ -56,7 +56,7 @@ export class Combat {
     if (el === 'ice') e.st.ice = 4; if (el === 'fire') { e.st.burn = 3; e.burnP = p; } if (el === 'holy') e.st.mark = 5;
     if (o.freeze) { if (e.boss || e.elite) e.st.slow = o.freeze * 1.2; else e.st.freeze = o.freeze; } if (o.root) e.st[e.boss ? 'slow' : 'root'] = o.root; if (o.vuln) { e.st.vuln = o.vdur; e.vulnV = o.vuln; }
     if (o.kb && !e.boss && e.k !== 'nest') { const k = o.kb * (e.elite ? .35 : 1) * (e.k === 'golem' || e.k === 'statue' || e.k === 'turtle' ? .4 : 1) * (this.mu('bounce') ? 3 : 1); e.kx += Math.cos(o.ang || 0) * k; e.ky += Math.sin(o.ang || 0) * k; }
-    this.charge(Math.min(d, e.hp) / e.mhp * (e.boss ? 85 : e.elite ? 12 : 1.6) + (react && react !== '낙인' ? .9 : 0)); if (react && react !== '낙인') this.count('react');
+    this.charge(Math.min(d, e.hp) / e.mhp * (e.boss ? 85 : e.elite ? 12 : 1.6) + (react && react !== '낙인' ? .9 : 0)); if (react && react !== '낙인') { this.count('react'); this.bingo('react', 1); }
     e.hp -= d; e.flash = 1; this.f('n', e.x + rnd(6, -6) | 0, e.y - e.r - 4 | 0, Math.max(1, Math.round(d)), crit ? 'c' : el); if (react) this.f('txt', e.x | 0, e.y - e.r - 16 | 0, react, el);
     if (p?.s) {
       p.tally.dmg += d; const ls = this.stat(p, 'ls') + (o.basic ? p.s.bls : 0) + (o.ls || 0); if (ls && p.hp > 0) p.hp = Math.min(p.mhp, p.hp + d * ls);
@@ -65,8 +65,8 @@ export class Combat {
     if (p?.s && !o.aw) this.awHit(e, d, p, o); if (e.hp <= 0) this.kill(e, p, o);
   }
   kill(e, p, o) {
-    const i = this.enemies.indexOf(e); if (i < 0) return; this.enemies.splice(i, 1); if (p?.s) this.awKill(e, p, o || {}); if (p?.tally) p.tally.kills++;
-    this.f('die', e.x | 0, e.y | 0, e.k); const ps = p?.s, boom = (elem, d) => this.after(.02, () => this.nova(p, { r: 50, dmg: d + this.chapter * 10, elem, noReact: 1, nf: 1 }, e.x, e.y)); if (ps) { if (ps.chill && (e.st.ice > 0 || e.st.freeze > 0)) boom('ice', 18); if (ps.blaze && e.st.burn > 0) boom('fire', 18); if (ps.frenzy) this.buff(p, 'aspd', ps.frenzy, 4); if (ps.bgold && o.basic) p.gold += ps.bgold; } if (this.cu('bombs') && !e.boss) this.warn(e.x, e.y, 26, .7, 9 + this.chapter * 4); if (this.mu('bombs') && !e.boss && this.live()[0]) { const q = p?.s ? p : this.live()[0]; this.after(.05, () => this.nova(q, { r: 44, dmg: 20 + this.chapter * 12, elem: 'fire', nf: 1 }, e.x, e.y)); } const n = e.boss ? 14 : e.k === 'mimic' ? 10 : e.k === 'thief' ? 9 : e.cap ? 10 : e.elite ? 8 : Math.random() < .55 ? 1 : 0;
+    const i = this.enemies.indexOf(e); if (i < 0) return; this.enemies.splice(i, 1); if (p?.s) this.awKill(e, p, o || {}); if (p?.tally) p.tally.kills++; this.bingo('kill', 1); if (e.nem) this.nemDead();
+    this.f('die', e.x | 0, e.y | 0, e.k); const ps = p?.s, boom = (elem, d) => this.after(.02, () => this.nova(p, { r: 50, dmg: d + this.chapter * 10, elem, noReact: 1, nf: 1 }, e.x, e.y)); if (ps) { if (ps.chill && (e.st.ice > 0 || e.st.freeze > 0)) boom('ice', 18); if (ps.blaze && e.st.burn > 0) boom('fire', 18); if (ps.frenzy) this.buff(p, 'aspd', ps.frenzy, 4); if (ps.bgold && o.basic) p.gold += ps.bgold; } if (this.cu('bombs') && !e.boss) this.warn(e.x, e.y, 26, .7, 9 + this.chapter * 4); if (this.mu('bombs') && !e.boss && this.live()[0]) { const q = p?.s ? p : this.live()[0]; this.after(.05, () => this.nova(q, { r: 44, dmg: 20 + this.chapter * 12, elem: 'fire', nf: 1 }, e.x, e.y)); } const n = e.boss ? 14 : e.k === 'mimic' ? 10 : e.k === 'thief' ? 9 : e.cap || e.nem ? 10 : e.elite ? 8 : Math.random() < .55 ? 1 : 0;
     for (let k = 0; k < n; k++) this.pickups.push({ id: this.id(), k: 'coin', x: e.x, y: e.y, vx: rnd(60, -60), vy: rnd(60, -60) });
     if (Math.random() < (e.boss ? 1 : e.elite ? .8 : .055)) this.pickups.push({ id: this.id(), k: 'heart', x: e.x, y: e.y, vx: rnd(40, -40), vy: rnd(40, -40) });
     if (p?.s?.burst && o.basic) this.after(.01, () => this.nova(p, { r: 42, dmg: 18, elem: 'fire' }, e.x, e.y));
